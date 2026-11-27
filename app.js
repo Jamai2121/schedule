@@ -30,7 +30,10 @@ const LOG_NAMES = {
   room_reset: '↩️ Возврат аудитории',
   mute: '🚫 Мут пользователя',
   exam_set: '🏆 Помечено как контрольная',
-  exam_unset: '🏆 Контрольная снята'
+  exam_unset: '🏆 Контрольная снята',
+  info_update: '❗ Обновлена важная информация',
+  books_update: '📚 Обновлены учебники',
+  att_save: '📋 Отметка посещаемости'
 };
 
 // ==== НАСТРОЙКИ ====
@@ -76,6 +79,15 @@ function buildAuthScreen() {
       <div id="auth-error" class="auth-error"></div>
     </form>`;
   document.body.appendChild(overlay);
+  if (currentUserProfile) {
+    const card = overlay.querySelector('.auth-card');
+    card.style.position = 'relative';
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'modal-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => { overlay.remove(); authOverlay = null; });
+    card.appendChild(closeBtn);
+  }
 
   const fioEl = overlay.querySelector('#auth-fio');
   const passEl = overlay.querySelector('#auth-pass');
@@ -134,7 +146,9 @@ onAuthStateChanged(auth, user => {
       chip.disabled = false;
       chip.title = 'Выйти';
       chip.textContent = '👤';
-      chip.onclick = () => signOut(auth);
+      chip.onclick = () => {
+        if (confirm('Вы хотите выйти из аккаунта?')) signOut(auth);
+      };
     }
     checkNotifications();
   } else {
@@ -157,6 +171,25 @@ let DATA = {
 };
 let currentWeekOffset = 0;
 let subgroupFilter = localStorage.getItem('subgroup') || 'all';
+let autoScrollDone = false; // автопрокрутка к сегодня — только один раз за заход
+
+// ==== ЛОКАЛЬНЫЙ СНАПШОТ (мгновенный первый кадр) ====
+const SNAP_KEY = 'data_snapshot_v1';
+let HW_CACHE = {};
+let OV_CACHE = {};
+function saveDataSnapshot() {
+  try {
+    localStorage.setItem(SNAP_KEY, JSON.stringify({ DATA, HW_CACHE, OV_CACHE, ts: Date.now() }));
+  } catch (e) {}
+}
+function readDataSnapshot() {
+  try {
+    const raw = localStorage.getItem(SNAP_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    return (s && s.DATA && s.DATA.schedule) ? s : null;
+  } catch (e) { return null; }
+}
 
 // ==== ЗАГРУЗКА ====
 async function loadJSON(path) {
@@ -165,15 +198,14 @@ async function loadJSON(path) {
   return res.json();
 }
 async function loadAll() {
-  const [schedule, homework, books, info, overrides, variants] = await Promise.all([
+  const [schedule, books, info, overrides, variants] = await Promise.all([
     loadJSON('./data/schedule.json'),
-    loadJSON('./data/homework.json').catch(() => ({})),
     loadJSON('./data/books.json').catch(() => ({})),
     loadJSON('./data/info.json').catch(() => ({ items: [] })),
     loadJSON('./data/overrides.json').catch(() => ({})),
     loadJSON('./data/variants.json').catch(() => ({ items: [] })),
   ]);
-  DATA = { schedule, homework, books, info, overrides, variants };
+  DATA = { schedule, books, info, overrides, variants };
 }
 
 // ==== НЕДЕЛИ ====
@@ -311,25 +343,35 @@ const fmt = d => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() 
 el.innerHTML = `Неделя №${weekNumber}<span class="parity ${parity}">· ${parityText}</span><span class="week-dates">· ${fmt(monday)} – ${fmt(sunday)}.${sunday.getFullYear()}</span>`;
 }
 
-async function renderSchedule(weekNumber) {
+async function renderSchedule(weekNumber, instant = false) {
   const parity = getParity(weekNumber);
   const container = document.getElementById('schedule');
   container.innerHTML = '';
   const todayKey = JS_DAY_TO_KEY[new Date().getDay()];
   const isCurrentWeek = currentWeekOffset === 0;
 
-  // ДЗ и overrides из Firestore
-  const hw = {};
-  const ov = {};
-  try {
-    const hwQuery = query(collection(db, 'homework'), where('weekNumber', '==', weekNumber));
-    const hwSnap = await getDocs(hwQuery);
-    hwSnap.forEach(d => { const data = d.data(); if (data.pairId) hw[data.pairId] = data.text; });
-    const ovQuery = query(collection(db, 'overrides'), where('weekNumber', '==', weekNumber));
-    const ovSnap = await getDocs(ovQuery);
-    ovSnap.forEach(d => { const data = d.data(); if (data.pairId) ov[data.pairId] = data; });
-  } catch (e) {
-    console.error('Ошибка загрузки ДЗ/overrides:', e);
+  // ДЗ и overrides: при instant — из кэша, иначе из Firestore с обновлением кэша
+  let hw = {};
+  let ov = {};
+  if (instant) {
+    hw = HW_CACHE[weekNumber] || {};
+    ov = OV_CACHE[weekNumber] || {};
+  } else {
+    try {
+      const hwQuery = query(collection(db, 'homework'), where('weekNumber', '==', weekNumber));
+      const hwSnap = await getDocs(hwQuery);
+      hwSnap.forEach(d => { const data = d.data(); if (data.pairId) hw[data.pairId] = data.text; });
+      const ovQuery = query(collection(db, 'overrides'), where('weekNumber', '==', weekNumber));
+      const ovSnap = await getDocs(ovQuery);
+      ovSnap.forEach(d => { const data = d.data(); if (data.pairId) ov[data.pairId] = data; });
+      HW_CACHE[weekNumber] = hw;
+      OV_CACHE[weekNumber] = ov;
+      saveDataSnapshot();
+    } catch (e) {
+      console.error('Ошибка загрузки ДЗ/overrides:', e);
+      hw = HW_CACHE[weekNumber] || {};
+      ov = OV_CACHE[weekNumber] || {};
+    }
   }
 
   DAY_ORDER.forEach(dayKey => {
@@ -381,7 +423,8 @@ dayEl.appendChild(title);
     }
     container.appendChild(dayEl);
   });
-  if (isCurrentWeek) {
+  if (isCurrentWeek && !autoScrollDone) {
+    autoScrollDone = true;
     const todayEl = container.querySelector('.day.today');
     if (todayEl) {
       setTimeout(() => {
@@ -694,11 +737,133 @@ async function openPairModal(pair) {
   document.getElementById('modal').classList.remove('hidden');
 }
 
+// ==== КОНТЕНТ: ИНФО И УЧЕБНИКИ (Firestore + конструктор) ====
+let CONTENT = { info: null, books: null };
+const escAttr = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+async function loadContent() {
+  try {
+    const [i, b] = await Promise.all([
+      getDoc(doc(db, 'content', 'info')),
+      getDoc(doc(db, 'content', 'books'))
+    ]);
+    CONTENT.info = i.exists() ? (i.data().items || []) : null;
+    CONTENT.books = b.exists() ? (b.data().groups || {}) : null;
+  } catch (e) {
+    console.error('Ошибка загрузки контента:', e);
+  }
+}
+const getInfoItems = () => CONTENT.info || (DATA.info && DATA.info.items) || [];
+const getBooksGroups = () => CONTENT.books || DATA.books || {};
+
+function infoEditRow(it) {
+  const row = document.createElement('div');
+  row.className = 'content-edit-row';
+  row.innerHTML = `
+    <input type="date" class="admin-input ce-date" value="${escAttr(it.date)}">
+    <textarea class="admin-input ce-text" placeholder="Текст объявления">${escAttr(it.text)}</textarea>
+    <button class="admin-btn danger ce-del">🗑 Удалить объявление</button>`;
+  row.querySelector('.ce-del').addEventListener('click', () => row.remove());
+  return row;
+}
+async function saveInfo() {
+  const items = [];
+  document.querySelectorAll('#info-edit .content-edit-row').forEach(r => {
+    const text = r.querySelector('.ce-text').value.trim();
+    if (!text) return;
+    const dateVal = r.querySelector('.ce-date').value || '';
+    const prevMatch = (CONTENT.info || []).find(p => p.text === text && (p.date || '') === dateVal);
+    items.push({ date: dateVal, text, ts: prevMatch ? (prevMatch.ts || 0) : Date.now() });
+  });
+  try {
+    await setDoc(doc(db, 'content', 'info'), { items, updatedAt: Date.now(), updatedBy: currentUserProfile.uid });
+    CONTENT.info = items;
+    await addLog('info_update', `объявлений: ${items.length}`, null);
+    renderInfo(false);
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка сохранения: ' + (e.code === 'permission-denied' ? 'нет прав' : e.message));
+  }
+}
+function bookEditRow(b) {
+  const row = document.createElement('div');
+  row.className = 'content-edit-row';
+  row.innerHTML = `
+    <input class="admin-input ce-title" placeholder="Название книги/файла" value="${escAttr(b.title)}">
+    <input class="admin-input ce-url" placeholder="Ссылка (https://…)" value="${escAttr(b.url)}">
+    <button class="admin-btn danger ce-del">🗑 Убрать книгу</button>`;
+  row.querySelector('.ce-del').addEventListener('click', () => row.remove());
+  return row;
+}
+function bookEditGroup(subj, books) {
+  const g = document.createElement('div');
+  g.className = 'content-edit-group';
+  g.innerHTML = `
+    <input class="admin-input ce-subject" placeholder="Предмет" value="${escAttr(subj)}">
+    <div class="ce-books"></div>
+    <button class="admin-btn ce-addbook">➕ Добавить книгу</button>
+    <button class="admin-btn danger ce-delgroup">🗑 Удалить предмет</button>`;
+  const list = g.querySelector('.ce-books');
+  (books || []).forEach(b => list.appendChild(bookEditRow(b)));
+  g.querySelector('.ce-addbook').addEventListener('click', () => list.appendChild(bookEditRow({ title: '', url: '' })));
+  g.querySelector('.ce-delgroup').addEventListener('click', () => g.remove());
+  return g;
+}
+async function saveBooks() {
+  const groups = {};
+  document.querySelectorAll('#books-edit .content-edit-group').forEach(g => {
+    const subj = g.querySelector('.ce-subject').value.trim();
+    if (!subj) return;
+    const arr = [];
+    g.querySelectorAll('.ce-books .content-edit-row').forEach(r => {
+      const title = r.querySelector('.ce-title').value.trim();
+      const url = r.querySelector('.ce-url').value.trim();
+      if (title && url) arr.push({ title, url });
+    });
+    groups[subj] = arr;
+  });
+  try {
+    await setDoc(doc(db, 'content', 'books'), { groups, updatedAt: Date.now(), updatedBy: currentUserProfile.uid });
+    CONTENT.books = groups;
+    await addLog('books_update', `предметов: ${Object.keys(groups).length}`, null);
+    renderBooks(false);
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка сохранения: ' + (e.code === 'permission-denied' ? 'нет прав' : e.message));
+  }
+}
+
 // ==== МОДАЛКА КНИГ ====
-function renderBooks() {
+function renderBooks(editMode = false) {
   const body = document.getElementById('books-body');
   body.innerHTML = '';
-  const subjects = Object.keys(DATA.books || {});
+  const groups = getBooksGroups();
+  if (isAdmin()) {
+    const toggle = document.createElement('button');
+    toggle.className = 'admin-btn';
+    toggle.textContent = editMode ? '👁 Режим просмотра' : '✏️ Редактировать';
+    toggle.addEventListener('click', () => renderBooks(!editMode));
+    body.appendChild(toggle);
+  }
+  if (editMode && isAdmin()) {
+    const wrap = document.createElement('div');
+    wrap.id = 'books-edit';
+    Object.keys(groups).forEach(subj => wrap.appendChild(bookEditGroup(subj, groups[subj])));
+    body.appendChild(wrap);
+    const addGroup = document.createElement('button');
+    addGroup.className = 'admin-btn';
+    addGroup.textContent = '➕ Добавить предмет';
+    addGroup.addEventListener('click', () => wrap.appendChild(bookEditGroup('', [])));
+    body.appendChild(addGroup);
+    const save = document.createElement('button');
+    save.className = 'auth-btn';
+    save.style.width = '100%';
+    save.style.marginTop = '8px';
+    save.textContent = '💾 Сохранить учебники';
+    save.addEventListener('click', saveBooks);
+    body.appendChild(save);
+    return;
+  }
+  const subjects = Object.keys(groups);
   if (subjects.length === 0) {
     body.textContent = 'Список учебников пуст';
     return;
@@ -709,7 +874,7 @@ function renderBooks() {
     const h = document.createElement('h3');
     h.textContent = subject;
     group.appendChild(h);
-    DATA.books[subject].forEach(b => {
+    (groups[subject] || []).forEach(b => {
       const a = document.createElement('a');
       a.className = 'book-link';
       a.href = b.url;
@@ -723,10 +888,53 @@ function renderBooks() {
 }
 
 // ==== МОДАЛКА ИНФО ====
-function renderInfo() {
+function linkify(text) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const urlRe = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/g;
+  let out = '', last = 0, m;
+  while ((m = urlRe.exec(text)) !== null) {
+    out += esc(text.slice(last, m.index));
+    let url = m[0];
+    let trail = '';
+    const tm = url.match(/[.,;:!?)]+$/);
+    if (tm) { trail = tm[0]; url = url.slice(0, -trail.length); }
+    const href = url.startsWith('http') ? url : 'https://' + url;
+    out += `<a href="${href}" target="_blank" rel="noopener" class="info-link">${esc(url)}</a>` + esc(trail);
+    last = m.index + m[0].length;
+  }
+  out += esc(text.slice(last));
+  return out;
+}
+function renderInfo(editMode = false) {
   const body = document.getElementById('info-body');
   body.innerHTML = '';
-  const items = (DATA.info && DATA.info.items) || [];
+  const items = getInfoItems();
+  if (isAdmin()) {
+    const toggle = document.createElement('button');
+    toggle.className = 'admin-btn';
+    toggle.textContent = editMode ? '👁 Режим просмотра' : '✏️ Редактировать';
+    toggle.addEventListener('click', () => renderInfo(!editMode));
+    body.appendChild(toggle);
+  }
+  if (editMode && isAdmin()) {
+    const wrap = document.createElement('div');
+    wrap.id = 'info-edit';
+    items.forEach(it => wrap.appendChild(infoEditRow(it)));
+    body.appendChild(wrap);
+    const add = document.createElement('button');
+    add.className = 'admin-btn';
+    add.textContent = '➕ Добавить объявление';
+    add.addEventListener('click', () => wrap.appendChild(infoEditRow({ date: '', text: '' })));
+    body.appendChild(add);
+    const save = document.createElement('button');
+    save.className = 'auth-btn';
+    save.style.width = '100%';
+    save.style.marginTop = '8px';
+    save.textContent = '💾 Сохранить информацию';
+    save.addEventListener('click', saveInfo);
+    body.appendChild(save);
+    return;
+  }
   if (items.length === 0) {
     body.textContent = 'Пока ничего важного';
     return;
@@ -742,7 +950,7 @@ function renderInfo() {
     }
     const t = document.createElement('div');
     t.className = 'info-text';
-    t.textContent = item.text;
+    t.innerHTML = linkify(item.text);
     el.appendChild(t);
     body.appendChild(el);
   });
@@ -815,7 +1023,8 @@ function createMenu() {
     <button class="drawer-item" data-menu="variants">🎓 Варианты и фамилии</button>
     <button class="drawer-item" data-menu="info">❗ Важная информация</button>
     <button class="drawer-item" data-menu="books">📚 Учебники</button>
-    <button class="drawer-item" data-menu="attendance">📋 Посещаемость</button> 
+    <button class="drawer-item" data-menu="attendance">📋 Посещаемость</button>
+    <button class="drawer-item" data-menu="auth">🔑 Вход / Регистрация</button>
     <button class="drawer-item drawer-games" data-menu="games">🎮 Игры</button>
   `;
   document.body.appendChild(drawer);
@@ -829,14 +1038,15 @@ function createMenu() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 
   drawer.querySelectorAll('.drawer-item').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const kind = btn.dataset.menu;
       close();
       if (kind === 'links') document.getElementById('links-modal').classList.remove('hidden');
       if (kind === 'variants') { renderVariants(); document.getElementById('variants-modal').classList.remove('hidden'); }
-      if (kind === 'info') { renderInfo(); document.getElementById('info-modal').classList.remove('hidden'); }
-      if (kind === 'books') { renderBooks(); document.getElementById('books-modal').classList.remove('hidden'); }
+      if (kind === 'info') { await loadContent(); renderInfo(); document.getElementById('info-modal').classList.remove('hidden'); }
+      if (kind === 'books') { await loadContent(); renderBooks(); document.getElementById('books-modal').classList.remove('hidden'); }
       if (kind === 'attendance') openAttendance();
+      if (kind === 'auth') { if (!authOverlay) authOverlay = buildAuthScreen(); }
       if (kind === 'games') window.location.href = './games/';
     });
   });
@@ -874,6 +1084,8 @@ document.getElementById('today-week').addEventListener('click', () => {
 
 // ==== ФИЛЬТР ПОДГРУППЫ ====
 function initSubgroupFilter() {
+  if (initSubgroupFilter.done) return;
+  initSubgroupFilter.done = true;
   const btns = document.querySelectorAll('.sg-btn');
   btns.forEach(btn => {
     if (btn.dataset.sg === subgroupFilter) btn.classList.add('active');
@@ -907,7 +1119,7 @@ function initSubgroupFilter() {
 })();
 
 // ==== УВЕДОМЛЕНИЯ ====
-const NOTIFY_ACTIONS = ['hw_add','hw_update','hw_delete','pair_cancel','pair_uncancel','room_change','room_reset','exam_set','exam_unset'];
+const NOTIFY_ACTIONS = ['hw_add','hw_update','hw_delete','pair_cancel','pair_uncancel','room_change','room_reset','exam_set','exam_unset','info_update','books_update'];
 let bellBtn = null;
 
 const bellKey = suffix => currentUserProfile ? `bell_${suffix}_${currentUserProfile.uid}` : null;
@@ -1097,6 +1309,14 @@ let appliedStyleKeys = [];
 
 async function loadStyles() {
   STYLES = await Promise.all(STYLE_FILES.map(p => import(p).then(m => m.default)));
+  try { localStorage.setItem('styles_cache_v1', JSON.stringify(STYLES)); } catch (e) {}
+}
+function loadStylesFromCache() {
+  try {
+    const raw = localStorage.getItem('styles_cache_v1');
+    if (raw) { STYLES = JSON.parse(raw); return true; }
+  } catch (e) {}
+  return false;
 }
 
 function applyStyle(id) {
@@ -1356,12 +1576,59 @@ async function saveAttendance(dateStr, pairId) {
   }
 }
 
-
+// ==== БЕЙДЖИ НЕПРОСМОТРЕННОЙ ИНФОРМАЦИИ ====
+const infoSeenKey = () => currentUserProfile ? `info_seen_${currentUserProfile.uid}` : null;
+function getInfoItemsSafe() {
+  if (typeof getInfoItems === 'function') return getInfoItems();
+  return (DATA.info && DATA.info.items) || [];
+}
+function infoUnreadCount() {
+  const key = infoSeenKey();
+  if (!key) return 0;
+  const seen = Number(localStorage.getItem(key) || 0);
+  return getInfoItemsSafe().filter(it => (it.ts || 0) > seen).length;
+}
+function updateInfoBadges() {
+  const count = infoUnreadCount();
+  const burger = document.getElementById('burger-btn');
+  if (burger) {
+    let b = burger.querySelector('.info-badge');
+    if (count > 0) {
+      if (!b) { b = document.createElement('span'); b.className = 'bell-badge info-badge'; burger.appendChild(b); }
+      b.textContent = count > 9 ? '9+' : count;
+    } else if (b) b.remove();
+  }
+  const item = document.querySelector('.drawer-item[data-menu="info"]');
+  if (item) {
+    let b = item.querySelector('.drawer-badge');
+    if (count > 0) {
+      if (!b) { b = document.createElement('span'); b.className = 'drawer-badge'; item.appendChild(b); }
+      b.textContent = count > 9 ? '9+' : count;
+    } else if (b) b.remove();
+  }
+}
+function markInfoSeen() {
+  const key = infoSeenKey();
+  if (!key) return;
+  localStorage.setItem(key, String(Date.now()));
+  updateInfoBadges();
+}
+function refreshInfoBadges() {
+  if (typeof loadContent === 'function') loadContent().then(updateInfoBadges).catch(() => {});
+  else updateInfoBadges();
+}
+onAuthStateChanged(auth, user => { if (user) refreshInfoBadges(); else updateInfoBadges(); });
+setInterval(() => { if (currentUserProfile) refreshInfoBadges(); }, 60000);
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-menu="info"], #info-btn')) markInfoSeen();
+});
+const infoBodyEl = document.getElementById('info-body');
+if (infoBodyEl) new MutationObserver(() => markInfoSeen()).observe(infoBodyEl, { childList: true, subtree: true });
 // ==== ОБНОВЛЕНИЕ ====
-async function refresh() {
+async function refresh(instant = false) {
   const weekNumber = getWeekNumber(currentWeekOffset);
   renderHeader(weekNumber);
-  await renderSchedule(weekNumber);
+  await renderSchedule(weekNumber, instant);
 }
 
 // ==== СТАРТ ====
@@ -1369,17 +1636,29 @@ async function refresh() {
   const status = document.getElementById('status');
   createBellButton();
   ensureUserChipPlaceholder();
+  // Фаза 1: мгновенный кадр из локального снапшота, без сети
+  const snap = readDataSnapshot();
+  if (snap) {
+    DATA = snap.DATA;
+    HW_CACHE = snap.HW_CACHE || {};
+    OV_CACHE = snap.OV_CACHE || {};
+    if (loadStylesFromCache()) applyStyle(localStorage.getItem('style') || 'classic');
+    initSubgroupFilter();
+    refresh(true);
+    status.textContent = 'Показана сохранённая версия, обновляем…';
+  }
+  // Фаза 2: свежие данные фоном
   try {
-    status.textContent = 'Загружаем расписание…';
     await loadAll();
+    saveDataSnapshot();
     await loadStyles();
-applyStyle(localStorage.getItem('style') || 'classic');
+    applyStyle(localStorage.getItem('style') || 'classic');
     initSubgroupFilter();
     await refresh();
     status.textContent = `Обновлено: ${new Date().toLocaleTimeString('ru-RU')}`;
     setInterval(refresh, 60000);
   } catch (err) {
     console.error(err);
-    status.textContent = 'Ошибка загрузки: ' + err.message;
+    status.textContent = snap ? 'Офлайн: показана сохранённая версия' : 'Ошибка загрузки: ' + err.message;
   }
 })();
