@@ -864,3 +864,48 @@ body.dark .day-scholarship {
   color: var(--muted);
   vertical-align: middle;
 }
+/* ==== СЕГОДНЯ: гарантированная полоска ==== */
+.day.today { border-left: 4px solid var(--border-today) !important; }
+.day.today .day-title { color: var(--border-today); }
+/* ==== КОНСТРУКТОР КОНТЕНТА ==== */
+.content-edit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--hover);
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.content-edit-row .admin-input { margin-bottom: 0; }
+.content-edit-row textarea.admin-input { min-height: 60px; resize: vertical; }
+.content-edit-group {
+  padding: 10px;
+  border: 1px solid var(--hover);
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.content-edit-group .ce-books { margin: 6px 0; }
+/* ==== БЕЙДЖ ИНФО В МЕНЮ ==== */
+.drawer-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* ==== ССЫЛКИ В ВАЖНОЙ ИНФОРМАЦИИ ==== */
+.info-link {
+  color: var(--border-today);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+.info-link:hover { color: var(--chip-text); }
