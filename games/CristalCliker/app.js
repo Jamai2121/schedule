@@ -28,6 +28,26 @@ window.addEventListener('scores-ready', () => {
 
 const GAME_ID = 'CristalCliker'; // === имя папки игры ===
 
+// ==== ИНТЕГРАЦИЯ С СИСТЕМОЙ РЕКОРДОВ ====
+(function connectScores() {
+  const script = document.createElement('script');
+  script.src = '../scores.js';
+  script.type = 'module';
+  document.head.appendChild(script);
+})();
+
+function pushScoreToLeaderboard(score) {
+  if (window.GameScores && typeof window.GameScores.submit === 'function') {
+    window.GameScores.submit('cristal-clicker', score);
+  } else {
+    (window.__pendingScores = window.__pendingScores || []).push({ game: 'cristal-clicker', score });
+  }
+}
+window.addEventListener('scores-ready', () => {
+  (window.__pendingScores || []).forEach(p => window.GameScores.submit(p.game, p.score));
+  window.__pendingScores = [];
+});
+
 (function () {
 
   /* ---------- ключи хранилища (только свой префикс) ---------- */
@@ -722,12 +742,13 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
     } catch (e) {}
     return null;
   }
-  function writeBest() {
+function writeBest() {
     const sc = Math.floor(S.life);
     if (sc <= BEST.score) return;
     BEST = { score: sc, timestamp: Date.now(), uid: 'guest', game: GAME_ID, meta: makeMeta() };
     try { localStorage.setItem(K.best, JSON.stringify(BEST)); } catch (e) {}
-  }
+    pushScoreToLeaderboard(sc);
+}
   function pushHistory() {
     const sc = Math.floor(S.life);
     if (sc <= 0) return;
