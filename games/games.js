@@ -160,16 +160,108 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeGame();
 });
 
+// ==== АВТОПОДКЛЮЧЕНИЕ НОВЫХ ИГР ====
+// Новые игры подключаются сами: папка games/<имя>/index.html → карточка-переход,
+// новый файл games/<имя>.js с registerGame(...) → скрипт игры. Править хаб больше не нужно.
+const REPO_API = 'https://api.github.com/repos/Jamai2121/schedule/contents/games';
+const RAW_BASE = 'https://raw.githubusercontent.com/Jamai2121/schedule/main/games/';
+const KNOWN_SCRIPTS = ['games.js', 'scores.js', 'snake.js', 'g2048.js', 'minesweeper.js', 'tetris.js'];
+const DISCOVER_KEY = 'games-discover-v1';
+const DISCOVER_TTL = 60 * 60 * 1000;
+
+function loadScript(src) {
+  return new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
+
+async function fetchText(url) {
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+function parseGameMeta(html, fallbackName) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const title = (doc.querySelector('title') || {}).textContent || fallbackName;
+  const emoji = (doc.querySelector('meta[name="game-emoji"]') || {}).content || '🎮';
+  const desc = (doc.querySelector('meta[name="game-desc"]') || {}).content
+    || (doc.querySelector('meta[name="description"]') || {}).content
+    || '';
+  return { title: title.replace(/\s*·.*$/, '').trim() || fallbackName, emoji, desc };
+}
+
+async function discoverGames() {
+  const force = new URLSearchParams(location.search).get('refresh') === '1';
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(DISCOVER_KEY) || 'null'); } catch {}
+  if (!force && cached && Date.now() - cached.ts < DISCOVER_TTL) {
+    cached.scripts.forEach(src => loadScript(src));
+    cached.folders.forEach(g => {
+      if (!window.GAMES[g.id]) registerGame(g.id, { name: g.title, emoji: g.emoji, desc: g.desc, external: true, url: g.url });
+    });
+    return;
+  }
+
+  let entries = null;
+  try {
+    const res = await fetch(REPO_API);
+    if (res.ok) entries = await res.json();
+  } catch {}
+  if (!Array.isArray(entries)) {
+    if (cached) {
+      cached.scripts.forEach(src => loadScript(src));
+      cached.folders.forEach(g => {
+        if (!window.GAMES[g.id]) registerGame(g.id, { name: g.title, emoji: g.emoji, desc: g.desc, external: true, url: g.url });
+      });
+    }
+    return;
+  }
+
+  const scripts = [];
+  const folders = [];
+  for (const e of entries) {
+    if (e.type === 'file' && e.name.endsWith('.js') && !KNOWN_SCRIPTS.includes(e.name)) {
+      const text = await fetchText(RAW_BASE + e.name);
+      if (text && text.includes('registerGame(')) {
+        scripts.push('./' + e.name);
+        await loadScript('./' + e.name);
+      }
+    } else if (e.type === 'dir') {
+      const html = await fetchText(RAW_BASE + e.name + '/index.html');
+      if (!html) continue;
+      const meta = parseGameMeta(html, e.name);
+      folders.push({ id: e.name, title: meta.title, emoji: meta.emoji, desc: meta.desc, url: './' + e.name + '/' });
+      if (!window.GAMES[e.name]) {
+        registerGame(e.name, { name: meta.title, emoji: meta.emoji, desc: meta.desc, external: true, url: './' + e.name + '/' });
+      }
+    }
+  }
+  try { localStorage.setItem(DISCOVER_KEY, JSON.stringify({ ts: Date.now(), scripts, folders })); } catch {}
+}
+
 // ==== СТАРТ ====
 window.addEventListener('load', () => {
   renderCards();
 
-  // Регистрация внешней игры Techno_Dream
-  registerGame('techno-dream', {
-    name: 'Techno_Dream',
-    emoji: '🚀',
-    desc: 'Рогалик. Дроид-уборщик чистит ошибки системы на бесконечном корабле.',
-    external: true,
-    url: './techno-dream/',
-  });
+  // Фоллбэк: известная внешняя игра, если автопоиск недоступен (офлайн/лимит API)
+  if (!window.GAMES['techno-dream']) {
+    registerGame('techno-dream', {
+      name: 'Techno_Dream',
+      emoji: '🚀',
+      desc: 'Рогалик. Дроид-уборщик чистит ошибки системы на бесконечном корабле.',
+      external: true,
+      url: './techno-dream/',
+    });
+  }
+
+  discoverGames();
 });
