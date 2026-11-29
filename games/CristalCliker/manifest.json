@@ -1,0 +1,11 @@
+{
+  "id": "cristal-clicker",
+  "name": "CristalCliker",
+  "description": "Кликай по кристаллу, прокачивай магов, собирай искры и соревнуйся с друзьями.",
+  "icon": "assets/icon.png",
+  "entry": "index.html",
+  "score": {
+    "type": "higher-better",
+    "format": "{n} искр"
+  }
+}
