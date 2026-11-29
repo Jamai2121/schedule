@@ -1,3 +1,25 @@
+// ==== ИНТЕГРАЦИЯ С СИСТЕМОЙ РЕКОРДОВ ====
+const GAME_ID = 'cristal-clicker';
+(function connectScores() {
+  const script = document.createElement('script');
+  script.src = '../scores.js';
+  script.type = 'module';
+  document.head.appendChild(script);
+})();
+
+// Вызывай после каждого обновления рекорда:
+function pushScoreToLeaderboard(score) {
+  if (window.GameScores && typeof window.GameScores.submit === 'function') {
+    window.GameScores.submit(GAME_ID, score);
+  } else {
+    // Очередь на случай, если scores.js ещё не загрузился
+    (window.__pendingScores = window.__pendingScores || []).push({ game: GAME_ID, score });
+  }
+}
+window.addEventListener('scores-ready', () => {
+  (window.__pendingScores || []).forEach(p => window.GameScores.submit(p.game, p.score));
+  window.__pendingScores = [];
+});
 /* ============================================================
    CristalCliker — кликер-идлер для раздела games/ (АМ-261)
    Чистый JS, без зависимостей. Всё состояние — в localStorage.
