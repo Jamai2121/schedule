@@ -1,44 +1,41 @@
-// ==== РЕЕСТР ИГР ====
+// ==== ХАБ ИГР: АВТООБНАРУЖЕНИЕ ЧЕРЕЗ МАНИФЕСТЫ ====
 window.GAMES = {};
+let GAME_CARDS_RENDERED = false;
 
+const REPO_API = 'https://api.github.com/repos/Jamai2121/schedule/contents/games';
+const RAW_BASE = 'https://raw.githubusercontent.com/Jamai2121/schedule/main/games/';
+const CACHE_KEY = 'games-hub-cache-v2';
+const CACHE_TTL = 60 * 60 * 1000; // 1 час
+
+// ==== ВСТРОЕННЫЕ ИГРЫ (регистрация через registerGame) ====
 function registerGame(id, config) {
-  window.GAMES[id] = config;
-  renderCards();
+  window.GAMES[id] = { ...config, builtin: true };
+  if (GAME_CARDS_RENDERED) renderCards();
 }
 
-// ==== LOCAL STORAGE ====
+// ==== LOCALSTORAGE ДЛЯ ВСТРОЕННЫХ ИГР ====
 const STORAGE_KEY = 'games-best-v1';
-
 function getBestAll() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-  } catch {
-    return {};
-  }
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
 }
-
-function getBest(id) {
-  return getBestAll()[id] || null;
-}
-
+function getBest(id) { return getBestAll()[id] || null; }
 function setBest(id, value) {
   const all = getBestAll();
   const current = all[id];
-  if (!current || value > current.value) {
+  const lower = window.GAMES[id]?.score?.type === 'lower-better';
+  if (!current || (lower ? value < current.value : value > current.value)) {
     all[id] = { value, date: Date.now() };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
     return true;
   }
   return false;
 }
-
 function formatBest(id) {
   const best = getBest(id);
   if (!best) return null;
   const game = window.GAMES[id];
-  if (game && typeof game.formatBest === 'function') {
-    return game.formatBest(best.value);
-  }
+  if (game?.formatBest) return game.formatBest(best.value);
+  if (game?.score?.format) return game.score.format.replace('{n}', best.value.toLocaleString('ru-RU'));
   return String(best.value);
 }
 
@@ -49,13 +46,11 @@ function formatBest(id) {
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const initial = saved || (prefersDark ? 'dark' : 'light');
   applyTheme(initial);
-
   btn.addEventListener('click', () => {
     const next = document.body.classList.contains('dark') ? 'light' : 'dark';
     applyTheme(next);
     localStorage.setItem('theme', next);
   });
-
   function applyTheme(theme) {
     const isDark = theme === 'dark';
     document.body.classList.toggle('dark', isDark);
@@ -63,18 +58,79 @@ function formatBest(id) {
   }
 })();
 
-// ==== КАРТОЧКИ ИГР ====
+// ==== СЕТЬ ====
+async function fetchJSON(url) {
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}
+
+// ==== АВТООБНАРУЖЕНИЕ ИГР ====
+async function discoverGames(forceRefresh = false) {
+  // 1. Пробуем кэш
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch {}
+  if (!forceRefresh && cached && Date.now() - cached.ts < CACHE_TTL) {
+    applyDiscovered(cached.games);
+    return;
+  }
+
+  // 2. Тянем список папок с GitHub
+  const entries = await fetchJSON(REPO_API);
+  if (!Array.isArray(entries)) {
+    if (cached) applyDiscovered(cached.games);
+    return;
+  }
+
+  // 3. Для каждой папки пробуем загрузить manifest.json
+  const games = [];
+  for (const e of entries) {
+    if (e.type !== 'dir') continue;
+    const manifest = await fetchJSON(RAW_BASE + e.name + '/manifest.json');
+    if (!manifest || !manifest.id || !manifest.name) continue;
+    games.push({
+      id: manifest.id,
+      name: manifest.name,
+      description: manifest.description || '',
+      icon: manifest.icon ? `./${e.name}/${manifest.icon}` : null,
+      url: `./${e.name}/${manifest.entry || 'index.html'}`,
+      score: manifest.score || { type: 'higher-better' },
+      external: true
+    });
+  }
+
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), games }));
+  } catch {}
+
+  applyDiscovered(games);
+}
+
+function applyDiscovered(games) {
+  games.forEach(g => {
+    if (!window.GAMES[g.id]) {
+      window.GAMES[g.id] = g;
+    } else {
+      // Обновляем метаданные, сохраняя встроенные свойства
+      Object.assign(window.GAMES[g.id], g);
+    }
+  });
+  GAME_CARDS_RENDERED = true;
+  renderCards();
+}
+
+// ==== РЕНДЕР КАРТОЧЕК ====
 function renderCards() {
   const grid = document.getElementById('games-grid');
   if (!grid) return;
   grid.innerHTML = '';
-
   const ids = Object.keys(window.GAMES);
   if (ids.length === 0) {
     grid.innerHTML = '<div class="game-soon">Игры загружаются…</div>';
     return;
   }
-
   ids.forEach(id => {
     const game = window.GAMES[id];
     const card = document.createElement('div');
@@ -82,186 +138,97 @@ function renderCards() {
     card.dataset.game = id;
 
     const best = formatBest(id);
-    const bestBlock = game.external
-      ? ''
-      : `<div class="game-card-best">${best ? `Рекорд: <strong>${best}</strong>` : 'Рекорда пока нет'}</div>`;
+    const iconHtml = game.icon
+      ? `<img src="${game.icon}" alt="" class="game-card-icon">`
+      : `<div class="game-card-emoji">${game.emoji || '🎮'}</div>`;
+    const bestBlock = `<div class="game-card-best">${best ? `Рекорд: <strong>${best}</strong>` : 'Рекорда пока нет'}</div>`;
 
     card.innerHTML = `
-      <div class="game-card-emoji">${game.emoji || '🎮'}</div>
+      ${iconHtml}
       <div class="game-card-title">${game.name || id}</div>
-      <div class="game-card-desc">${game.desc || ''}</div>
+      <div class="game-card-desc">${game.desc || game.description || ''}</div>
       ${bestBlock}
     `;
-
     card.addEventListener('click', () => openGame(id));
     grid.appendChild(card);
   });
 }
 
-// ==== МОДАЛКА ИГРЫ ====
+// ==== ОТКРЫТИЕ ИГРЫ ====
 let currentGameId = null;
-
 function openGame(id) {
   const game = window.GAMES[id];
   if (!game) return;
-
-  // Внешняя игра — открываем отдельной страницей
-  if (game.external) {
+  // Все игры открываются отдельной страницей
+  if (game.url) {
     window.location.href = game.url;
     return;
   }
-
-  currentGameId = id;
-  document.getElementById('game-title').textContent = game.name || id;
-
-  const best = formatBest(id);
-  document.getElementById('game-best').innerHTML = best
-    ? `Лучший результат: <strong>${best}</strong>`
-    : 'Рекорда пока нет — сыграй и установи!';
-
-  const stage = document.getElementById('game-stage');
-  stage.innerHTML = '';
-
-  const onScore = (score) => {
-    const isNew = setBest(id, score);
-    if (isNew) {
-      const newBest = formatBest(id);
-      document.getElementById('game-best').innerHTML = `Лучший результат: <strong>${newBest}</strong> 🎉`;
-      renderCards();
-    }
-  };
-
-  game.mount(stage, onScore);
-  document.getElementById('game-modal').classList.remove('hidden');
+  // Legacy: встроенные игры через модалку (для обратной совместимости)
+  if (game.mount) {
+    currentGameId = id;
+    document.getElementById('game-title').textContent = game.name || id;
+    const best = formatBest(id);
+    document.getElementById('game-best').innerHTML = best ? `Лучший результат: <strong>${best}</strong>` : 'Рекорда пока нет — сыграй и установи!';
+    const stage = document.getElementById('game-stage');
+    stage.innerHTML = '';
+    const onScore = (score) => {
+      const isNew = setBest(id, score);
+      if (isNew) {
+        document.getElementById('game-best').innerHTML = `Лучший результат: <strong>${formatBest(id)}</strong> 🎉`;
+        renderCards();
+        if (window.GameScores) window.GameScores.submit(id, score);
+      }
+    };
+    game.mount(stage, onScore);
+    document.getElementById('game-modal').classList.remove('hidden');
+  }
 }
 
 function closeGame() {
-  if (currentGameId && window.GAMES[currentGameId]) {
-    const g = window.GAMES[currentGameId];
-    if (typeof g.unmount === 'function') g.unmount();
+  if (currentGameId && window.GAMES[currentGameId]?.unmount) {
+    window.GAMES[currentGameId].unmount();
   }
   currentGameId = null;
   document.getElementById('game-modal').classList.add('hidden');
   renderCards();
 }
 
-// ==== ЗАКРЫТИЕ МОДАЛОК ====
 document.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
     if (btn.dataset.close === 'game-modal') closeGame();
   });
 });
-
 document.getElementById('game-modal').addEventListener('click', e => {
   if (e.target.id === 'game-modal') closeGame();
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGame(); });
 
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeGame();
-});
-
-// ==== АВТОПОДКЛЮЧЕНИЕ НОВЫХ ИГР ====
-// Новые игры подключаются сами: папка games/<имя>/index.html → карточка-переход,
-// новый файл games/<имя>.js с registerGame(...) → скрипт игры. Править хаб больше не нужно.
-const REPO_API = 'https://api.github.com/repos/Jamai2121/schedule/contents/games';
-const RAW_BASE = 'https://raw.githubusercontent.com/Jamai2121/schedule/main/games/';
-const KNOWN_SCRIPTS = ['games.js', 'scores.js', 'snake.js', 'g2048.js', 'minesweeper.js', 'tetris.js'];
-const DISCOVER_KEY = 'games-discover-v1';
-const DISCOVER_TTL = 60 * 60 * 1000;
-
-function loadScript(src) {
-  return new Promise(resolve => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
+// ==== КНОПКА ОБНОВЛЕНИЯ ====
+function createRefreshButton() {
+  const header = document.querySelector('header');
+  if (!header || document.getElementById('refresh-games')) return;
+  const btn = document.createElement('button');
+  btn.id = 'refresh-games';
+  btn.className = 'icon-btn';
+  btn.title = 'Обновить список игр';
+  btn.textContent = '🔄';
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = '⏳';
+    try { localStorage.removeItem(CACHE_KEY); } catch {}
+    await discoverGames(true);
+    btn.disabled = false;
+    btn.textContent = '🔄';
   });
-}
-
-async function fetchText(url) {
-  try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return await res.text();
-  } catch {
-    return null;
-  }
-}
-
-function parseGameMeta(html, fallbackName) {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const title = (doc.querySelector('title') || {}).textContent || fallbackName;
-  const emoji = (doc.querySelector('meta[name="game-emoji"]') || {}).content || '🎮';
-  const desc = (doc.querySelector('meta[name="game-desc"]') || {}).content
-    || (doc.querySelector('meta[name="description"]') || {}).content
-    || '';
-  return { title: title.replace(/\s*·.*$/, '').trim() || fallbackName, emoji, desc };
-}
-
-async function discoverGames() {
-  const force = new URLSearchParams(location.search).get('refresh') === '1';
-  let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(DISCOVER_KEY) || 'null'); } catch {}
-  if (!force && cached && Date.now() - cached.ts < DISCOVER_TTL) {
-    cached.scripts.forEach(src => loadScript(src));
-    cached.folders.forEach(g => {
-      if (!window.GAMES[g.id]) registerGame(g.id, { name: g.title, emoji: g.emoji, desc: g.desc, external: true, url: g.url });
-    });
-    return;
-  }
-
-  let entries = null;
-  try {
-    const res = await fetch(REPO_API);
-    if (res.ok) entries = await res.json();
-  } catch {}
-  if (!Array.isArray(entries)) {
-    if (cached) {
-      cached.scripts.forEach(src => loadScript(src));
-      cached.folders.forEach(g => {
-        if (!window.GAMES[g.id]) registerGame(g.id, { name: g.title, emoji: g.emoji, desc: g.desc, external: true, url: g.url });
-      });
-    }
-    return;
-  }
-
-  const scripts = [];
-  const folders = [];
-  for (const e of entries) {
-    if (e.type === 'file' && e.name.endsWith('.js') && !KNOWN_SCRIPTS.includes(e.name)) {
-      const text = await fetchText(RAW_BASE + e.name);
-      if (text && text.includes('registerGame(')) {
-        scripts.push('./' + e.name);
-        await loadScript('./' + e.name);
-      }
-    } else if (e.type === 'dir') {
-      const html = await fetchText(RAW_BASE + e.name + '/index.html');
-      if (!html) continue;
-      const meta = parseGameMeta(html, e.name);
-      folders.push({ id: e.name, title: meta.title, emoji: meta.emoji, desc: meta.desc, url: './' + e.name + '/' });
-      if (!window.GAMES[e.name]) {
-        registerGame(e.name, { name: meta.title, emoji: meta.emoji, desc: meta.desc, external: true, url: './' + e.name + '/' });
-      }
-    }
-  }
-  try { localStorage.setItem(DISCOVER_KEY, JSON.stringify({ ts: Date.now(), scripts, folders })); } catch {}
+  const left = header.querySelector('.header-left');
+  if (left) left.appendChild(btn);
 }
 
 // ==== СТАРТ ====
 window.addEventListener('load', () => {
   renderCards();
-
-  // Фоллбэк: известная внешняя игра, если автопоиск недоступен (офлайн/лимит API)
-  if (!window.GAMES['techno-dream']) {
-    registerGame('techno-dream', {
-      name: 'Techno_Dream',
-      emoji: '🚀',
-      desc: 'Рогалик. Дроид-уборщик чистит ошибки системы на бесконечном корабле.',
-      external: true,
-      url: './techno-dream/',
-    });
-  }
-
-  discoverGames();
+  createRefreshButton();
+  const forceRefresh = new URLSearchParams(location.search).get('refresh') === '1';
+  discoverGames(forceRefresh);
 });
