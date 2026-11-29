@@ -9,35 +9,48 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+  <!-- Сцена: библиотека мага. TODO: можно заменить assets/scene.svg своим фоном 1600x900 -->
+  <div class="scene" aria-hidden="true">
+    <img class="scene-img" src="assets/scene.svg" alt="">
+    <div class="scene-tint"></div>
+    <div class="scene-vignette"></div>
+    <div class="dust"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
 
   <button onclick="location.href='../index.html'" class="back-btn">← Назад</button>
 
   <main class="game-container">
+    <div class="top-actions">
+      <button id="btnHelp" class="icon-btn" type="button" title="Правила" aria-label="Правила">?</button>
+      <button id="btnSound" class="icon-btn" type="button" title="Звук (M)" aria-label="Звук">🔊</button>
+      <button id="btnTheme" class="icon-btn" type="button" title="Тема" aria-label="Тема">🌙</button>
+      <button id="btnPause" class="icon-btn" type="button" title="Пауза (P)" aria-label="Пауза">⏸</button>
+      <button id="btnReset" class="icon-btn" type="button" title="Сброс прогресса" aria-label="Сброс">⟲</button>
+    </div>
+
     <header class="topbar">
-      <h1>Cristal<span>Cliker</span></h1>
-      <div class="top-actions">
-        <button id="btnHelp" class="icon-btn" type="button" title="Правила" aria-label="Правила">?</button>
-        <button id="btnSound" class="icon-btn" type="button" title="Звук (M)" aria-label="Звук">🔊</button>
-        <button id="btnTheme" class="icon-btn" type="button" title="Тема" aria-label="Тема">🌙</button>
-        <button id="btnPause" class="icon-btn" type="button" title="Пауза (P)" aria-label="Пауза">⏸</button>
-        <button id="btnReset" class="icon-btn" type="button" title="Сброс прогресса" aria-label="Сброс">⟲</button>
+      <div class="hud">
+        <div class="hud-item mana">
+          <span class="hud-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 9 12 22 2 9Z" fill="#22d3ee"/><path d="M12 2 2 9h20Z" fill="#a5f3fc"/><path d="M12 2v20M2 9h20" stroke="#04212b" stroke-width="1.2" fill="none" opacity=".5"/></svg></span>
+          <span class="hud-txt"><i>Искры</i><b id="stBank">0</b></span>
+        </div>
+        <div class="hud-item total">
+          <span class="hud-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f59e0b"/><circle cx="12" cy="12" r="7" fill="#ffd447"/><path d="M12 7v10M9.5 9.5h4a2.5 2.5 0 0 1 0 5h-4" stroke="#7c4a06" stroke-width="1.6" fill="none"/></svg></span>
+          <span class="hud-txt"><i>Всего</i><b id="stLife">0</b></span>
+        </div>
+        <div class="hud-item clicks">
+          <span class="hud-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20 15 10" stroke="#8a5a34" stroke-width="3.4" stroke-linecap="round"/><path d="M17 3 18.6 7.4 23 9l-4.4 1.6L17 15l-1.6-4.4L11 9l4.4-1.6Z" fill="#c4b5fd"/><circle cx="17" cy="9" r="2" fill="#fff6cf"/></svg></span>
+          <span class="hud-txt"><i>Клики</i><b id="stClicks">0</b></span>
+        </div>
       </div>
     </header>
 
-    <section class="stats">
-      <div class="bank-row">
-        <div class="bank" id="stBank">0</div>
-        <div class="bank-label">искр<br>в банке</div>
-      </div>
-      <div class="chips">
-        <span class="chip">Всего: <b id="stLife">0</b></span>
-        <span class="chip">Рекорд: <b id="stBest">0</b></span>
-        <span class="chip">В секунду: <b id="stSps">0</b></span>
-        <span class="chip">За клик: <b id="stClick">1</b></span>
-        <span class="chip">Кликов: <b id="stClicks">0</b></span>
-      </div>
-    </section>
+    <div class="subhud">
+      <h1 class="brand">Cristal<span>Cliker</span></h1>
+      <span class="chip">Рекорд: <b id="stBest">0</b></span>
+      <span class="chip">В секунду: <b id="stSps">0</b></span>
+      <span class="chip">За клик: <b id="stClick">1</b></span>
+    </div>
 
     <div class="layout">
       <section class="stage" id="stage">
@@ -46,10 +59,15 @@
           <span class="combo-bar"><i id="comboFill"></i></span>
         </div>
 
-        <div class="crystal-wrap" id="crystal" role="button" tabindex="0" aria-label="Кликнуть по кристаллу">
-          <div class="crystal-glow" id="glow"></div>
-          <div class="crystal-fallback"></div>
-          <img class="crystal-art" id="crystalArt" alt="">
+        <div class="crystal-zone">
+          <div class="rune-ring"><img src="assets/runes.svg" alt=""></div>
+          <div class="shards"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="pedestal"></div>
+          <div class="crystal-wrap" id="crystal" role="button" tabindex="0" aria-label="Кликнуть по кристаллу">
+            <div class="crystal-glow" id="glow"></div>
+            <div class="crystal-fallback"></div>
+            <img class="crystal-art" id="crystalArt" alt="">
+          </div>
         </div>
 
         <div class="hint" id="hint">Кликай по кристаллу · Пробел · P — пауза</div>
@@ -66,8 +84,9 @@
       </section>
 
       <section class="shop">
+        <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
         <div class="shop-head">
-          <h2>Улучшения</h2>
+          <h2 class="shop-title">Улучшения</h2>
           <div class="buy-amount" id="buyAmount">
             <button type="button" data-n="1" class="active">×1</button>
             <button type="button" data-n="10">×10</button>
@@ -78,7 +97,7 @@
       </section>
     </div>
 
-    <footer class="foot">Прогресс сохраняется автоматически · <span id="saveState">—</span></footer>
+    <footer class="foot"><span class="foot-rune">◆</span> Прогресс сохраняется автоматически · <span id="saveState">—</span></footer>
   </main>
 
   <canvas id="fx"></canvas>
