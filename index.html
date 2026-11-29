@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#2563eb">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
 </head>
 <body>
   <header>
@@ -108,12 +107,6 @@
     }
   </script>
   <script type="module" src="./app.js"></script>
-  <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW err:', err));
-    });
-  }
 </script>
 </body>
 </html>
