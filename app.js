@@ -151,12 +151,14 @@ onAuthStateChanged(auth, user => {
       };
     }
     checkNotifications();
+    refreshInfoBadges();
   } else {
     currentUserProfile = null;
     const chip = document.getElementById('user-chip');
     if (chip) chip.remove();
     if (bellBtn) { bellBtn.remove(); bellBtn = null; }
     if (!authOverlay) authOverlay = buildAuthScreen();
+    updateInfoBadges();
   }
 });
 
@@ -1618,7 +1620,6 @@ function refreshInfoBadges() {
   if (typeof loadContent === 'function') loadContent().then(updateInfoBadges).catch(() => {});
   else updateInfoBadges();
 }
-onAuthStateChanged(auth, user => { if (user) refreshInfoBadges(); else updateInfoBadges(); });
 setInterval(() => { if (currentUserProfile) refreshInfoBadges(); }, 60000);
 document.addEventListener('click', e => {
   if (e.target.closest('[data-menu="info"], #info-btn')) markInfoSeen();
