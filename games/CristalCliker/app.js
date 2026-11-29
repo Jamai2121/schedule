@@ -111,6 +111,11 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
     const s = v < 10 ? v.toFixed(2) : (v < 100 ? v.toFixed(1) : String(Math.floor(v)));
     return s.replace('.', ',') + ' ' + SUF[t];
   }
+  function fmtFull(n) {
+    if (!isFinite(n)) return '∞';
+    if (n < 1e9) return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return fmt(n);
+  }
   function fmtTime(sec) {
     sec = Math.max(0, Math.floor(sec));
     const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
@@ -235,7 +240,7 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
     function pop(x, y, text, crit, color) {
       if (pops.length > 36) pops.shift();
       pops.push({ x: x + (Math.random() * 28 - 14), y: y - 8, t: 0, max: crit ? 1.2 : 0.9,
-        text: text, size: crit ? 22 : 15, c: color || (crit ? '#ffd666' : '#dff6ff') });
+        text: text, size: crit ? 30 : 20, c: color || (crit ? '#fff3b0' : '#ffd447') });
     }
     function ring(x, y, color) { if (!reduce) rings.push({ x: x, y: y, t: 0, max: 0.7, c: color || '34,211,238' }); }
     function update(dt) {
@@ -266,10 +271,14 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.textAlign = 'center';
+      ctx.lineJoin = 'miter';
       for (let i = 0; i < pops.length; i++) {
         const p = pops[i], k = 1 - p.t / p.max;
         ctx.globalAlpha = Math.max(0, k);
-        ctx.font = '700 ' + p.size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        ctx.font = '800 ' + p.size + 'px ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(6,8,20,0.88)';
+        ctx.strokeText(p.text, p.x, p.y);
         ctx.fillStyle = p.c;
         ctx.fillText(p.text, p.x, p.y);
       }
@@ -351,7 +360,12 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
     const x = (typeof px === 'number') ? px : cX, y = (typeof py === 'number') ? py : cY;
     FX.burst(x, y, crit ? 20 : 9, crit, false);
     FX.pop(x, y, (crit ? 'КРИТ +' : '+') + fmt(got), crit);
-    if (crit) FX.ring(x, y, '255,214,102');
+    if (crit) {
+      FX.ring(x, y, '255,214,102');
+      stage.classList.remove('quake');
+      void stage.offsetWidth;
+      stage.classList.add('quake');
+    }
     cScale = crit ? 0.88 : 0.94;
     if (manual) Sound.click(S.combo, crit);
   }
@@ -443,7 +457,7 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
     FX.burst(r.left + 26, r.top + r.height / 2, 12, false, true);
     if (id === 'luck' && lv === 0) S.luckT = 12;
     if (id === 'devourer') devourerEl.classList.remove('hidden');
-    tileEls[id].b.blur();
+    tileEls[id].buy.blur();
     refreshUI(); save();
   }
   function shake(el) {
@@ -455,35 +469,41 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
   /* ---------- магазин: разметка ---------- */
   const tileEls = {};
   function buildTiles() {
-    UPGRADES.forEach(function (u, i) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'tile locked';
+    UPGRADES.forEach(function (u) {
+      const b = document.createElement('div');
+      b.className = 'tile locked';
 
       const icon = document.createElement('span'); icon.className = 'tile-icon';
       const fb = document.createElement('span'); fb.className = 'tile-fb'; fb.textContent = u.name.charAt(0);
-      // TODO: заменить заглушку assets/<id>.svg своей иконкой 64x64 (PNG с прозрачностью или SVG)
+      // TODO: заменить заглушку assets/<id>.svg своей пиксельной иконкой 64x64 (PNG с прозрачностью или SVG)
       const img = document.createElement('img'); img.className = 'tile-img'; img.alt = ''; img.decoding = 'async';
       img.src = 'assets/' + u.id + '.' + ART_EXT;
       img.addEventListener('error', function () { img.style.display = 'none'; });
       icon.appendChild(fb); icon.appendChild(img);
 
       const mid = document.createElement('span'); mid.className = 'tile-mid';
-      const name = document.createElement('span'); name.className = 'tile-name'; name.textContent = (i + 1) + '. ' + u.name;
+      const head = document.createElement('span'); head.className = 'tile-head';
+      const name = document.createElement('span'); name.className = 'tile-name'; name.textContent = u.name;
+      const tag = document.createElement('span'); tag.className = 'tile-tag'; tag.textContent = u.tag;
+      head.appendChild(name); head.appendChild(tag);
       const lvl = document.createElement('span'); lvl.className = 'tile-lv';
+      const price = document.createElement('span'); price.className = 'tile-price';
+      const pl = document.createElement('i'); pl.textContent = 'Цена:';
+      const cost = document.createElement('b'); cost.className = 'tile-cost';
+      price.appendChild(pl); price.appendChild(cost);
       const info = document.createElement('span'); info.className = 'tile-info';
       const bar = document.createElement('span'); bar.className = 'tile-bar';
       const barI = document.createElement('i'); bar.appendChild(barI);
-      mid.appendChild(name); mid.appendChild(lvl); mid.appendChild(info); mid.appendChild(bar);
+      mid.appendChild(head); mid.appendChild(lvl); mid.appendChild(price); mid.appendChild(info); mid.appendChild(bar);
 
-      const right = document.createElement('span'); right.className = 'tile-right';
-      const cost = document.createElement('span'); cost.className = 'tile-cost';
-      const tag = document.createElement('span'); tag.className = 'tile-tag'; tag.textContent = u.tag;
-      right.appendChild(cost); right.appendChild(tag);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'tile-buy'; btn.textContent = 'Купить';
+      btn.addEventListener('click', function (e) { e.stopPropagation(); buy(u.id); });
 
-      b.appendChild(icon); b.appendChild(mid); b.appendChild(right);
-      b.addEventListener('click', function () { buy(u.id); });
+      b.appendChild(icon); b.appendChild(mid); b.appendChild(btn);
+      b.addEventListener('click', function (e) { if (e.target.closest('.tile-buy')) return; buy(u.id); });
       tiles.appendChild(b);
-      tileEls[u.id] = { b: b, lvl: lvl, info: info, cost: cost, barI: barI };
+      tileEls[u.id] = { b: b, lvl: lvl, info: info, cost: cost, barI: barI, buy: btn };
     });
   }
 
@@ -501,12 +521,14 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
   /* ---------- обновление интерфейса ---------- */
   function refreshUI() {
     const s = sps();
-    setText(stBank, fmt(S.sparks));
-    setText(stLife, fmt(S.life));
+    setText(stBank, fmtFull(S.sparks));
+    setText(stLife, fmtFull(S.life));
     setText(stBest, fmt(Math.max(BEST.score, Math.floor(S.life))));
     setText(stSps, fmt(s));
     setText(stClick, fmt(clickValue()));
-    setText(stClicks, fmt(S.clicks));
+    setText(stClicks, fmtFull(S.clicks));
+    stage.classList.toggle('boosted', S.staffT > 0);
+    stage.classList.toggle('frenzy', S.frenzyT > 0);
 
     const cm = D.comboMax;
     comboFill.style.width = (cm > 1 ? clamp((S.combo - 1) / (cm - 1) * 100, 0, 100) : 0) + '%';
@@ -559,7 +581,7 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
       }
       t.b.classList.toggle('locked', locked);
       t.b.classList.toggle('maxed', lv >= u.max);
-      setText(t.lvl, lv >= u.max ? 'ур. ' + lv + ' · МАКС' : 'ур. ' + lv + (u.max < 9999 ? ' / ' + u.max : ''));
+      setText(t.lvl, lv >= u.max ? 'Ур. ' + lv + ' · МАКС' : 'Ур. ' + lv + (u.max < 9999 ? ' / ' + u.max : ''));
       setText(t.info, locked ? 'Откроется, когда всего добыто ' + fmt(u.unlock) + ' искр.' : u.info(lv));
       let n = 1, cost = priceAt(u, lv);
       if (!locked && lv < u.max) {
@@ -567,10 +589,13 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
         n = (buyAmount === 'max') ? Math.max(1, can) : Math.min(buyAmount, u.max - lv);
         cost = bulkCost(u, lv, n);
       }
-      if (locked) setText(t.cost, '🔒 ' + fmt(u.unlock));
-      else if (lv >= u.max) setText(t.cost, 'МАКС');
-      else setText(t.cost, fmt(cost) + (n > 1 ? ' (x' + n + ')' : ''));
-      t.b.classList.toggle('can', !locked && lv < u.max && S.sparks >= cost);
+      if (locked) setText(t.cost, fmt(u.unlock) + ' всего');
+      else if (lv >= u.max) setText(t.cost, '—');
+      else setText(t.cost, fmt(cost) + ' искр' + (n > 1 ? ' ×' + n : ''));
+      const canBuy = !locked && lv < u.max && S.sparks >= cost;
+      t.b.classList.toggle('can', canBuy);
+      t.buy.disabled = !canBuy;
+      setText(t.buy, locked ? '🔒' : (lv >= u.max ? 'Макс' : 'Купить' + (n > 1 ? ' ×' + n : '')));
       t.barI.style.width = (lv >= u.max ? 100 : clamp(S.sparks / cost * 100, 0, 100)) + '%';
     }
   }
