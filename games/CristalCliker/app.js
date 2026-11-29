@@ -930,7 +930,10 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
   function init() {
     // TODO: заменить заглушку assets/crystal.svg своим кристаллом (512x512, PNG с прозрачностью или SVG)
     crystalArt.src = 'assets/crystal.' + ART_EXT;
-    crystalArt.addEventListener('error', function () { crystalArt.style.display = 'none'; });
+    crystalArt.addEventListener('error', function () {
+      crystalArt.style.display = 'none';
+      crystal.classList.add('no-art');
+    });
     loadTheme();
     buildTiles();
     buildEffects();
