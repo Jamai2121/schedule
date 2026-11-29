@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f1220">
+  <title>CristalCliker · АМ-261</title>
+  <link rel="icon" href="assets/crystal.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <button onclick="location.href='../index.html'" class="back-btn">← Назад</button>
+
+  <main class="game-container">
+    <header class="topbar">
+      <h1>Cristal<span>Cliker</span></h1>
+      <div class="top-actions">
+        <button id="btnHelp" class="icon-btn" type="button" title="Правила" aria-label="Правила">?</button>
+        <button id="btnSound" class="icon-btn" type="button" title="Звук (M)" aria-label="Звук">🔊</button>
+        <button id="btnTheme" class="icon-btn" type="button" title="Тема" aria-label="Тема">🌙</button>
+        <button id="btnPause" class="icon-btn" type="button" title="Пауза (P)" aria-label="Пауза">⏸</button>
+        <button id="btnReset" class="icon-btn" type="button" title="Сброс прогресса" aria-label="Сброс">⟲</button>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="bank-row">
+        <div class="bank" id="stBank">0</div>
+        <div class="bank-label">искр<br>в банке</div>
+      </div>
+      <div class="chips">
+        <span class="chip">Всего: <b id="stLife">0</b></span>
+        <span class="chip">Рекорд: <b id="stBest">0</b></span>
+        <span class="chip">В секунду: <b id="stSps">0</b></span>
+        <span class="chip">За клик: <b id="stClick">1</b></span>
+        <span class="chip">Кликов: <b id="stClicks">0</b></span>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="stage" id="stage">
+        <div class="combo-row">
+          <span id="comboLabel">Комбо</span>
+          <span class="combo-bar"><i id="comboFill"></i></span>
+        </div>
+
+        <div class="crystal-wrap" id="crystal" role="button" tabindex="0" aria-label="Кликнуть по кристаллу">
+          <div class="crystal-glow" id="glow"></div>
+          <div class="crystal-fallback"></div>
+          <img class="crystal-art" id="crystalArt" alt="">
+        </div>
+
+        <div class="hint" id="hint">Кликай по кристаллу · Пробел · P — пауза</div>
+        <div class="effects" id="effects"></div>
+
+        <div class="abilities">
+          <button id="btnChrono" class="ability" type="button" disabled>⏳ Хронокристалл закрыт</button>
+          <button id="btnSummary" class="ability ghost" type="button">📊 Итоги</button>
+        </div>
+
+        <button id="devourer" class="devourer hidden" type="button" aria-label="Пожиратель — кликни, чтобы забрать">
+          <i></i><span id="devAmount">0</span>
+        </button>
+      </section>
+
+      <section class="shop">
+        <div class="shop-head">
+          <h2>Улучшения</h2>
+          <div class="buy-amount" id="buyAmount">
+            <button type="button" data-n="1" class="active">×1</button>
+            <button type="button" data-n="10">×10</button>
+            <button type="button" data-n="max">Макс</button>
+          </div>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </section>
+    </div>
+
+    <footer class="foot">Прогресс сохраняется автоматически · <span id="saveState">—</span></footer>
+  </main>
+
+  <canvas id="fx"></canvas>
+  <div class="toasts" id="toasts"></div>
+
+  <div class="pause-overlay hidden" id="pauseOverlay">
+    <div class="pause-card">
+      <h2>Пауза</h2>
+      <p>Добыча остановлена, искры не капают.</p>
+      <button class="btn primary" id="btnResume" type="button">Продолжить</button>
+    </div>
+  </div>
+
+  <div class="modal-veil hidden" id="modalVeil">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle"></h2>
+      <div id="modalBody"></div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

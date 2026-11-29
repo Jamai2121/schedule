@@ -1,0 +1,925 @@
+/* ============================================================
+   CristalCliker — кликер-идлер для раздела games/ (АМ-261)
+   Чистый JS, без зависимостей. Всё состояние — в localStorage.
+   ============================================================ */
+'use strict';
+
+const GAME_ID = 'CristalCliker'; // === имя папки игры ===
+
+(function () {
+
+  /* ---------- ключи хранилища (только свой префикс) ---------- */
+  const K = {
+    save:    'game_' + GAME_ID + '_save',
+    best:    'game_' + GAME_ID + '_best',
+    history: 'game_' + GAME_ID + '_history',
+    theme:   'game_' + GAME_ID + '_theme'
+  };
+
+  /* Если положил свои PNG вместо SVG-заглушек — поменяй на 'png'.
+     Имена файлов должны совпадать с id улучшений (assets/mage.png и т.д.) */
+  const ART_EXT = 'svg';
+
+  const CRIT = 7;             // множитель крита
+  const STAFF_CLICKS = 30;    // кликов до разгона магов
+  const STAFF_DUR = 8;        // секунд разгона
+  const VAULT_PERIOD = 30;    // период копилки
+  const HIST_EVERY = 600;     // раз в 10 мин пишем запись в history
+  const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd'];
+
+  /* ---------- 20 улучшений (баланс — по образцу Cookie Clicker) ---------- */
+  const UPGRADES = [
+    { id: 'facet', name: 'Огранка', tag: 'клик', base: 15, growth: 1.15, max: 100, unlock: 0,
+      info: function (l) { return '+1 к силе клика за уровень. Сейчас база: ' + (1 + l) + ' искр.'; } },
+    { id: 'mage', name: 'Маг', tag: 'авто', base: 300, growth: 1.15, max: 9999, unlock: 200,
+      info: function (l) { return 'Магов: ' + l + '. Каждый кликает 0,5 раза/с силой твоего клика (без комбо и Эха).'; } },
+    { id: 'staff', name: 'Посох', tag: 'буст', base: 1500, growth: 1.25, max: 40, unlock: 1000,
+      info: function (l) { return l === 0
+        ? 'Каждые 30 кликов разгоняет магов на 8 с, потом откат 30 с. Нечётный ур. — +0,5x к разгону, чётный — −1,5 с отката.'
+        : 'Разгон x' + (2 + 0.5 * Math.ceil(l / 2)).toFixed(1) + ' на 8 с, откат ' + Math.max(5, 30 - 1.5 * Math.floor(l / 2)).toFixed(1) + ' с. Дальше: ' + (l % 2 === 0 ? '+0,5x к разгону' : '−1,5 с отката') + '.'; } },
+    { id: 'cluster', name: 'Друза', tag: 'пассив', base: 2500, growth: 1.15, max: 9999, unlock: 1800,
+      info: function (l) { return '+25 искр/с за уровень, не зависит от кликов. Сейчас база: ' + fmt(25 * l) + '/с.'; } },
+    { id: 'pulse', name: 'Пульс', tag: 'комбо', base: 6000, growth: 1.28, max: 25, unlock: 4000,
+      info: function (l) { return 'Быстрые клики копят комбо до x' + (1 + 0.12 * l).toFixed(2) + '. Пауза 1,2 с — комбо тает.'; } },
+    { id: 'resonance', name: 'Резонанс', tag: 'множитель', base: 15000, growth: 1.28, max: 50, unlock: 10000,
+      info: function (l) { return '+15% ко всей добыче за уровень. Сейчас: x' + (1 + 0.15 * l).toFixed(2) + '.'; } },
+    { id: 'crack', name: 'Трещина', tag: 'крит', base: 40000, growth: 1.28, max: 25, unlock: 25000,
+      info: function (l) { return 'Шанс крита x7 для твоих кликов и голема: ' + Math.min(50, 2 * l) + '%.'; } },
+    { id: 'chamber', name: 'Эхо-камера', tag: 'офлайн', base: 100000, growth: 1.30, max: 20, unlock: 60000,
+      info: function (l) { return 'Пока игра закрыта: ' + Math.round((0.10 + 0.045 * l) * 100) + '% добычи, лимит ' + (1 + l) + ' ч.'; } },
+    { id: 'mantra', name: 'Мантра', tag: 'скорость', base: 250000, growth: 1.25, max: 50, unlock: 150000,
+      info: function (l) { return '+12% к скорости кликов магов за уровень. Сейчас: x' + (1 + 0.12 * l).toFixed(2) + '.'; } },
+    { id: 'luck', name: 'Искра удачи', tag: 'событие', base: 1000000, growth: 1.32, max: 20, unlock: 600000,
+      info: function (l) { return 'Золотая искра каждые ~' + Math.max(25, 120 - 5 * l) + ' с: x7 добыча, клад искр или x3 надолго. Щедрость x' + (1 + 0.2 * l).toFixed(1) + '.'; } },
+    { id: 'echo', name: 'Эхо кристалла', tag: 'клик', base: 3000000, growth: 1.30, max: 25, unlock: 2000000,
+      info: function (l) { return 'Клик добавляет +' + (1.5 * l).toFixed(1) + '% от текущей добычи в секунду.'; } },
+    { id: 'guild', name: 'Гильдия', tag: 'скидка', base: 8000000, growth: 1.35, max: 25, unlock: 5000000,
+      info: function (l) { return '−2% к цене всех улучшений за уровень. Сейчас цены x' + Math.pow(0.98, l).toFixed(2) + '.'; } },
+    { id: 'vault', name: 'Копилка', tag: 'процент', base: 25000000, growth: 1.32, max: 20, unlock: 15000000,
+      info: function (l) { return 'Каждые 30 с: +' + (0.2 * l).toFixed(1) + '% от банка, но не больше 2 минут добычи.'; } },
+    { id: 'golem', name: 'Голем', tag: 'автоклик', base: 80000000, growth: 1.30, max: 25, unlock: 50000000,
+      info: function (l) { return (0.2 * l).toFixed(1) + ' автоклика/с. Клики как твои: крит, Эхо, заряд посоха.'; } },
+    { id: 'synergy', name: 'Созвездие', tag: 'синергия', base: 300000000, growth: 1.40, max: 20, unlock: 200000000,
+      info: function (l) { return '+0,3% ко всей добыче за каждый уровень других улучшений (в зачёте до 300). Сейчас: x' + (1 + 0.003 * l * Math.min(300, totalLevels() - l)).toFixed(2) + '.'; } },
+    { id: 'chrono', name: 'Хронокристалл', tag: 'активное', base: 1000000000, growth: 1.35, max: 20, unlock: 600000000,
+      info: function (l) { return 'Кнопка «Ускорить»: x' + (3 + 0.25 * l).toFixed(2) + ' ко всей добыче на 15 с, откат ' + Math.max(90, 300 - 12 * l) + ' с.'; } },
+    { id: 'devourer', name: 'Пожиратель', tag: 'риск', base: 3000000000, growth: 1.35, max: 15, unlock: 2000000000,
+      info: function (l) { return 'Слизень съедает 10% добычи и копит. Клик по нему вернёт x' + (1.5 + 0.15 * l).toFixed(2) + '. Вместимость: ' + 60 * (1 + l) + ' с добычи.'; } },
+    { id: 'clarity', name: 'Ясность', tag: 'крит', base: 10000000000, growth: 1.30, max: 20, unlock: 6000000000,
+      info: function (l) { return 'Маги тоже критуют x7. Шанс: ' + Math.min(20, l) + '%.'; } },
+    { id: 'geyser', name: 'Гейзер', tag: 'залп', base: 30000000000, growth: 1.35, max: 15, unlock: 20000000000,
+      info: function (l) { return 'Каждые ' + Math.max(25, 60 - 2 * l) + ' с выброс: ' + (8 + 2 * l) + ' секунд добычи сразу.'; } },
+    { id: 'heart', name: 'Сердце кристалла', tag: 'финал', base: 100000000000, growth: 2.0, max: 10, unlock: 60000000000,
+      info: function (l) { return 'x2 ко всей добыче за уровень. Сейчас: x' + fmt(Math.pow(2, l)) + '.'; } }
+  ];
+  const UMAP = {};
+  UPGRADES.forEach(function (u) { UMAP[u.id] = u; });
+
+  /* ---------- состояние ---------- */
+  function DEF() {
+    const lv = {};
+    UPGRADES.forEach(function (u) { lv[u.id] = 0; });
+    return {
+      v: 1, sparks: 0, life: 0, clicks: 0, autoClicks: 0, time: 0, session: 0, bestSps: 0,
+      lv: lv, notified: {}, sound: true,
+      combo: 1, comboT: 0,
+      staffCharge: 0, staffT: 0, staffCd: 0,
+      chronoT: 0, chronoCd: 0,
+      frenzyMult: 1, frenzyT: 0,
+      luckT: 60, vaultT: 0, geyserT: 0,
+      devStore: 0, golemAcc: 0,
+      lastSeen: Date.now(), paused: false
+    };
+  }
+  let S = DEF();
+  let D = {};
+  let BEST = { score: 0, timestamp: 0, uid: 'guest', game: GAME_ID, meta: {} };
+
+  /* ---------- утилиты ---------- */
+  const $ = function (id) { return document.getElementById(id); };
+  function setText(el, s) { if (el && el.textContent !== s) el.textContent = s; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function num(v, d) { return (typeof v === 'number' && isFinite(v)) ? v : d; }
+
+  function fmt(n) {
+    if (!isFinite(n)) return '∞';
+    if (n < 0) return '-' + fmt(-n);
+    if (n < 1000) return n < 10 ? String(Math.round(n * 10) / 10).replace('.', ',') : String(Math.floor(n));
+    const t = Math.floor(Math.log10(n) / 3);
+    if (t >= SUF.length) return n.toExponential(2).replace('e+', 'e');
+    const v = n / Math.pow(1000, t);
+    const s = v < 10 ? v.toFixed(2) : (v < 100 ? v.toFixed(1) : String(Math.floor(v)));
+    return s.replace('.', ',') + ' ' + SUF[t];
+  }
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    if (d) return d + ' д ' + h + ' ч';
+    if (h) return h + ' ч ' + m + ' мин';
+    if (m) return m + ' мин ' + s + ' с';
+    return s + ' с';
+  }
+  function totalLevels() { let t = 0; for (let i = 0; i < UPGRADES.length; i++) t += S.lv[UPGRADES[i].id] || 0; return t; }
+
+  /* ---------- DOM ---------- */
+  const stage = $('stage'), crystal = $('crystal'), crystalArt = $('crystalArt'), glow = $('glow');
+  const tiles = $('tiles'), toasts = $('toasts'), effects = $('effects'), hint = $('hint');
+  const stBank = $('stBank'), stLife = $('stLife'), stBest = $('stBest'), stSps = $('stSps'),
+        stClick = $('stClick'), stClicks = $('stClicks');
+  const comboLabel = $('comboLabel'), comboFill = $('comboFill');
+  const btnChrono = $('btnChrono'), devourerEl = $('devourer'), devAmount = $('devAmount');
+  const modalVeil = $('modalVeil'), modalTitle = $('modalTitle'), modalBody = $('modalBody'), modalActions = $('modalActions');
+  const pauseOverlay = $('pauseOverlay'), saveState = $('saveState');
+
+  /* ---------- звук (Web Audio, только после жеста пользователя) ---------- */
+  let gestured = false;
+  const Sound = (function () {
+    let ctx = null, master = null, noiseBuf = null;
+    const last = {};
+    function ready() {
+      if (!gestured || !S.sound) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.5;
+        master.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+      return ctx;
+    }
+    function gate(k, ms) {
+      const now = performance.now();
+      if (last[k] && now - last[k] < ms) return false;
+      last[k] = now; return true;
+    }
+    function tone(f, dur, type, vol, f2, delay) {
+      const c = ready(); if (!c) return;
+      const t0 = c.currentTime + (delay || 0);
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(Math.max(20, f), t0);
+      if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    function noise(dur, vol, freq, delay) {
+      const c = ready(); if (!c) return;
+      if (!noiseBuf) {
+        noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.6), c.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const t0 = c.currentTime + (delay || 0);
+      const src = c.createBufferSource(); src.buffer = noiseBuf;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 1.2;
+      const g = c.createGain();
+      g.gain.setValueAtTime(Math.max(0.0002, vol), t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(bp); bp.connect(g); g.connect(master);
+      src.start(t0); src.stop(t0 + dur + 0.02);
+    }
+    return {
+      unlock: function () { ready(); },
+      click: function (combo, crit) {
+        if (!gate('click', 28)) return;
+        const f = 520 + Math.min(700, (combo - 1) * 190) + Math.random() * 40;
+        tone(f, 0.09, 'triangle', 0.16, f * 1.7);
+        if (crit) tone(1250, 0.20, 'sine', 0.13, 1900, 0.02);
+      },
+      mage: function () { if (!gate('mage', 170)) return; tone(900 + Math.random() * 140, 0.05, 'sine', 0.04, 1350); },
+      upgrade: function () { tone(660, 0.07, 'square', 0.07, 880); tone(990, 0.10, 'sine', 0.06, 1200, 0.06); },
+      fresh: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.17, 'triangle', 0.08, f * 1.01, i * 0.07); }); },
+      deny: function () { if (!gate('deny', 120)) return; tone(150, 0.12, 'sawtooth', 0.05, 90); },
+      boost: function () { tone(300, 0.35, 'sawtooth', 0.06, 1200); noise(0.3, 0.04, 1400); },
+      warp: function () { tone(180, 0.5, 'sine', 0.08, 950); noise(0.45, 0.05, 900); },
+      golden: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.2, 'sine', 0.08, f, i * 0.06); }); },
+      spawn: function () { tone(1568, 0.25, 'sine', 0.05, 2093); },
+      pop: function () { noise(0.2, 0.08, 420); tone(240, 0.2, 'square', 0.06, 80); },
+      geyser: function () { noise(0.5, 0.06, 620); tone(120, 0.5, 'sine', 0.05, 640); },
+      unlockTile: function () { tone(880, 0.12, 'sine', 0.05, 1320); }
+    };
+  })();
+
+  /* ---------- частицы / всплывающие цифры ---------- */
+  const FX = (function () {
+    const cv = $('fx'), ctx = cv.getContext('2d');
+    let W = 0, H = 0;
+    const parts = [], pops = [], rings = [];
+    const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function burst(x, y, n, crit, soft) {
+      if (parts.length > 520) return;
+      if (reduce) n = Math.min(n, 2);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (soft ? 60 : 130) + Math.random() * (crit ? 340 : 220);
+        parts.push({
+          x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+          life: 0, max: 0.45 + Math.random() * (crit ? 0.8 : 0.5),
+          r: (soft ? 1.2 : 1.8) + Math.random() * (crit ? 3.2 : 2),
+          c: crit ? '255,214,102' : (soft ? '167,139,250' : '34,211,238')
+        });
+      }
+    }
+    function pop(x, y, text, crit, color) {
+      if (pops.length > 36) pops.shift();
+      pops.push({ x: x + (Math.random() * 28 - 14), y: y - 8, t: 0, max: crit ? 1.2 : 0.9,
+        text: text, size: crit ? 22 : 15, c: color || (crit ? '#ffd666' : '#dff6ff') });
+    }
+    function ring(x, y, color) { if (!reduce) rings.push({ x: x, y: y, t: 0, max: 0.7, c: color || '34,211,238' }); }
+    function update(dt) {
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]; p.life += dt;
+        if (p.life >= p.max) { parts.splice(i, 1); continue; }
+        p.vy += 420 * dt; p.vx *= (1 - 1.2 * dt); p.vy *= (1 - 0.4 * dt);
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; p.y -= 44 * dt; if (p.t >= p.max) pops.splice(i, 1); }
+      for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; if (r.t >= r.max) rings.splice(i, 1); }
+    }
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i], k = 1 - p.life / p.max, r = p.r * k + 0.4;
+        ctx.fillStyle = 'rgba(' + p.c + ',' + (0.85 * k).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = 'rgba(' + p.c + ',' + (0.15 * k).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, 6.2832); ctx.fill();
+      }
+      for (let i = 0; i < rings.length; i++) {
+        const r = rings[i], k = r.t / r.max;
+        ctx.strokeStyle = 'rgba(' + r.c + ',' + (0.5 * (1 - k)).toFixed(3) + ')';
+        ctx.lineWidth = 3 * (1 - k) + 0.5;
+        ctx.beginPath(); ctx.arc(r.x, r.y, 30 + k * 170, 0, 6.2832); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < pops.length; i++) {
+        const p = pops[i], k = 1 - p.t / p.max;
+        ctx.globalAlpha = Math.max(0, k);
+        ctx.font = '700 ' + p.size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = p.c;
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    return { burst: burst, pop: pop, ring: ring, update: update, draw: draw };
+  })();
+
+  /* ---------- производные величины ---------- */
+  function recalc() {
+    const L = function (id) { return S.lv[id] || 0; };
+    const other = Math.min(300, totalLevels() - L('synergy'));
+    const global = (1 + 0.15 * L('resonance')) * (1 + 0.003 * L('synergy') * other) * Math.pow(2, L('heart'));
+    D = {
+      global: global,
+      clickBase: 1 + L('facet'),
+      mageRate: 0.5 * L('mage') * (1 + 0.12 * L('mantra')),
+      mageCrit: Math.min(0.2, 0.01 * L('clarity')),
+      clusterSps: 25 * L('cluster') * global,
+      critChance: Math.min(0.5, 0.02 * L('crack')),
+      echoPct: 0.015 * L('echo'),
+      golemRate: 0.2 * L('golem'),
+      costMult: Math.pow(0.98, L('guild')),
+      comboMax: 1 + 0.12 * L('pulse'),
+      comboGain: 0.02 + 0.008 * L('pulse'),
+      staffMult: 2 + 0.5 * Math.ceil(L('staff') / 2),
+      staffCd: Math.max(5, 30 - 1.5 * Math.floor(L('staff') / 2)),
+      chronoMult: 3 + 0.25 * L('chrono'),
+      chronoCd: Math.max(90, 300 - 12 * L('chrono')),
+      luckInterval: Math.max(25, 120 - 5 * L('luck')),
+      luckPower: 1 + 0.2 * L('luck'),
+      vaultRate: 0.002 * L('vault'),
+      geyserPeriod: Math.max(25, 60 - 2 * L('geyser')),
+      geyserPower: 8 + 2 * L('geyser'),
+      devourMult: 1.5 + 0.15 * L('devourer'),
+      devourCap: 60 * (1 + L('devourer')),
+      offEff: 0.10 + 0.045 * L('chamber'),
+      offCap: (1 + L('chamber')) * 3600
+    };
+    D.mageClick = D.clickBase * global;
+  }
+  function tempMult() { return (S.frenzyT > 0 ? S.frenzyMult : 1) * (S.chronoT > 0 ? D.chronoMult : 1); }
+  function staffMult() { return S.staffT > 0 ? D.staffMult : 1; }
+  function mageSps() { return D.mageRate * staffMult() * D.mageClick * (1 + D.mageCrit * (CRIT - 1)); }
+  function sps() { return (mageSps() + D.clusterSps) * tempMult(); }
+  function clickValue() { return (D.clickBase * D.global * S.combo + D.echoPct * sps()) * tempMult(); }
+
+  /* ---------- добыча ---------- */
+  function gain(v) {
+    if (!(v > 0)) return 0;
+    if (S.lv.devourer > 0) {
+      const cap = Math.max(1000, sps() * D.devourCap);
+      if (S.devStore < cap) {
+        const eat = Math.min(v * 0.10, cap - S.devStore);
+        S.devStore += eat; v -= eat;
+      }
+    }
+    S.sparks += v; S.life += v; S.session += v;
+    return v;
+  }
+
+  let cScale = 1, cX = 0, cY = 0;
+  function measure() {
+    const r = crystal.getBoundingClientRect();
+    cX = r.left + r.width / 2; cY = r.top + r.height / 2;
+  }
+
+  function doClick(manual, px, py) {
+    const crit = Math.random() < D.critChance;
+    const got = gain(clickValue() * (crit ? CRIT : 1));
+    if (manual) {
+      S.clicks++;
+      if (D.comboMax > 1) { S.combo = Math.min(D.comboMax, S.combo + D.comboGain); S.comboT = 1.2; }
+      if (S.clicks === 12) hint.classList.add('gone');
+    } else S.autoClicks++;
+    if (S.lv.staff > 0) S.staffCharge = Math.min(STAFF_CLICKS, S.staffCharge + 1);
+    const x = (typeof px === 'number') ? px : cX, y = (typeof py === 'number') ? py : cY;
+    FX.burst(x, y, crit ? 20 : 9, crit, false);
+    FX.pop(x, y, (crit ? 'КРИТ +' : '+') + fmt(got), crit);
+    if (crit) FX.ring(x, y, '255,214,102');
+    cScale = crit ? 0.88 : 0.94;
+    if (manual) Sound.click(S.combo, crit);
+  }
+
+  function activateStaff() {
+    S.staffCharge = 0; S.staffT = STAFF_DUR;
+    Sound.boost(); FX.ring(cX, cY, '167,139,250');
+    toast('Посох: маги разогнаны x' + D.staffMult.toFixed(1));
+  }
+  function activateChrono() {
+    if (S.lv.chrono < 1 || S.chronoCd > 0 || S.chronoT > 0) { Sound.deny(); return; }
+    S.chronoT = 15; S.chronoCd = D.chronoCd;
+    Sound.warp(); FX.ring(cX, cY, '96,165,250');
+    toast('Хронокристалл: x' + D.chronoMult.toFixed(2) + ' на 15 с');
+  }
+
+  /* ---------- золотая искра ---------- */
+  let goldenEl = null, goldenT = 0;
+  function spawnGolden() {
+    if (goldenEl) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'golden'; b.title = 'Золотая искра — кликни!';
+    b.style.setProperty('--y', (8 + Math.random() * 62) + '%');
+    b.appendChild(document.createElement('i'));
+    b.addEventListener('click', function (e) { e.stopPropagation(); collectGolden(e.clientX, e.clientY); });
+    stage.appendChild(b);
+    goldenEl = b; goldenT = 9;
+    Sound.spawn();
+    toast('✨ Золотая искра! Успей кликнуть');
+  }
+  function removeGolden() { if (goldenEl) { goldenEl.remove(); goldenEl = null; goldenT = 0; } }
+  function collectGolden(x, y) {
+    if (!goldenEl) return;
+    const r = Math.random(), s = sps();
+    if (r < 0.45) {
+      S.frenzyMult = 7; S.frenzyT = 10 + S.lv.luck;
+      toast('🔥 Лихорадка x7 на ' + Math.round(S.frenzyT) + ' с');
+    } else if (r < 0.8) {
+      const got = gain(Math.max(s * 60, clickValue() * 25) * D.luckPower);
+      toast('💰 Клад искр: +' + fmt(got));
+      FX.pop(x, y, '+' + fmt(got), true);
+    } else {
+      S.frenzyMult = 3; S.frenzyT = 45 + 3 * S.lv.luck;
+      toast('🌊 Резонанс x3 на ' + Math.round(S.frenzyT) + ' с');
+    }
+    FX.burst(x, y, 26, true, false); FX.ring(x, y, '255,214,102');
+    Sound.golden(); removeGolden();
+    S.luckT = D.luckInterval * (0.75 + Math.random() * 0.5);
+  }
+  function popDevourer() {
+    if (S.lv.devourer < 1 || S.devStore <= 0) { Sound.deny(); return; }
+    const got = gain(S.devStore * D.devourMult);
+    S.devStore = 0;
+    const r = devourerEl.getBoundingClientRect();
+    FX.burst(r.left + r.width / 2, r.top + r.height / 2, 22, false, true);
+    FX.pop(r.left + r.width / 2, r.top, '+' + fmt(got), false, '#c4b5fd');
+    Sound.pop();
+    toast('Пожиратель выплюнул +' + fmt(got));
+  }
+
+  /* ---------- покупки ---------- */
+  let buyAmount = 1;
+  function priceAt(u, lv) { return u.base * Math.pow(u.growth, lv) * D.costMult; }
+  function bulkCost(u, lv, n) {
+    const g = u.growth;
+    return u.base * Math.pow(g, lv) * (Math.pow(g, n) - 1) / (g - 1) * D.costMult;
+  }
+  function affordable(u, lv) {
+    const p = priceAt(u, lv), g = u.growth;
+    let n = Math.floor(Math.log(1 + S.sparks * (g - 1) / p) / Math.log(g));
+    n = clamp(n, 0, u.max - lv);
+    let guard = 0;
+    while (n > 0 && bulkCost(u, lv, n) > S.sparks + 1e-6 && guard < 300) { n--; guard++; }
+    return n;
+  }
+  function buy(id) {
+    const u = UMAP[id], lv = S.lv[id];
+    if (S.life < u.unlock) { Sound.deny(); toast('🔒 Откроется при ' + fmt(u.unlock) + ' искр всего'); return; }
+    if (lv >= u.max) { Sound.deny(); toast('Уже максимум'); return; }
+    const can = affordable(u, lv);
+    let n = (buyAmount === 'max') ? can : Math.min(buyAmount, u.max - lv, can);
+    if (n < 1) { Sound.deny(); shake(tileEls[id].b); return; }
+    S.sparks -= bulkCost(u, lv, n);
+    S.lv[id] = lv + n;
+    recalc();
+    if (lv === 0) { Sound.fresh(); toast('🆕 ' + u.name + ' в строю!'); }
+    else Sound.upgrade();
+    const r = tileEls[id].b.getBoundingClientRect();
+    FX.burst(r.left + 26, r.top + r.height / 2, 12, false, true);
+    if (id === 'luck' && lv === 0) S.luckT = 12;
+    if (id === 'devourer') devourerEl.classList.remove('hidden');
+    tileEls[id].b.blur();
+    refreshUI(); save();
+  }
+  function shake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  /* ---------- магазин: разметка ---------- */
+  const tileEls = {};
+  function buildTiles() {
+    UPGRADES.forEach(function (u, i) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tile locked';
+
+      const icon = document.createElement('span'); icon.className = 'tile-icon';
+      const fb = document.createElement('span'); fb.className = 'tile-fb'; fb.textContent = u.name.charAt(0);
+      // TODO: заменить заглушку assets/<id>.svg своей иконкой 64x64 (PNG с прозрачностью или SVG)
+      const img = document.createElement('img'); img.className = 'tile-img'; img.alt = ''; img.decoding = 'async';
+      img.src = 'assets/' + u.id + '.' + ART_EXT;
+      img.addEventListener('error', function () { img.style.display = 'none'; });
+      icon.appendChild(fb); icon.appendChild(img);
+
+      const mid = document.createElement('span'); mid.className = 'tile-mid';
+      const name = document.createElement('span'); name.className = 'tile-name'; name.textContent = (i + 1) + '. ' + u.name;
+      const lvl = document.createElement('span'); lvl.className = 'tile-lv';
+      const info = document.createElement('span'); info.className = 'tile-info';
+      const bar = document.createElement('span'); bar.className = 'tile-bar';
+      const barI = document.createElement('i'); bar.appendChild(barI);
+      mid.appendChild(name); mid.appendChild(lvl); mid.appendChild(info); mid.appendChild(bar);
+
+      const right = document.createElement('span'); right.className = 'tile-right';
+      const cost = document.createElement('span'); cost.className = 'tile-cost';
+      const tag = document.createElement('span'); tag.className = 'tile-tag'; tag.textContent = u.tag;
+      right.appendChild(cost); right.appendChild(tag);
+
+      b.appendChild(icon); b.appendChild(mid); b.appendChild(right);
+      b.addEventListener('click', function () { buy(u.id); });
+      tiles.appendChild(b);
+      tileEls[u.id] = { b: b, lvl: lvl, info: info, cost: cost, barI: barI };
+    });
+  }
+
+  /* ---------- плашки активных эффектов ---------- */
+  const pills = {};
+  function buildEffects() {
+    ['staff', 'frenzy', 'chrono', 'geyser', 'vault'].forEach(function (k) {
+      const s = document.createElement('span');
+      s.className = 'pill hidden';
+      effects.appendChild(s);
+      pills[k] = s;
+    });
+  }
+
+  /* ---------- обновление интерфейса ---------- */
+  function refreshUI() {
+    const s = sps();
+    setText(stBank, fmt(S.sparks));
+    setText(stLife, fmt(S.life));
+    setText(stBest, fmt(Math.max(BEST.score, Math.floor(S.life))));
+    setText(stSps, fmt(s));
+    setText(stClick, fmt(clickValue()));
+    setText(stClicks, fmt(S.clicks));
+
+    const cm = D.comboMax;
+    comboFill.style.width = (cm > 1 ? clamp((S.combo - 1) / (cm - 1) * 100, 0, 100) : 0) + '%';
+    setText(comboLabel, S.lv.pulse > 0 ? 'Комбо x' + S.combo.toFixed(2) + ' / x' + cm.toFixed(2) : 'Комбо закрыто — нужен «Пульс»');
+
+    // посох
+    if (S.lv.staff > 0) {
+      pills.staff.classList.remove('hidden');
+      if (S.staffT > 0) setText(pills.staff, '🪄 Разгон x' + D.staffMult.toFixed(1) + ' · ' + S.staffT.toFixed(1) + ' с');
+      else if (S.staffCd > 0) setText(pills.staff, '🪄 Откат ' + Math.ceil(S.staffCd) + ' с');
+      else setText(pills.staff, '🪄 Заряд ' + S.staffCharge + '/' + STAFF_CLICKS);
+      pills.staff.classList.toggle('hot', S.staffT > 0);
+    } else pills.staff.classList.add('hidden');
+    // лихорадка
+    if (S.frenzyT > 0) { pills.frenzy.classList.remove('hidden'); pills.frenzy.classList.add('hot');
+      setText(pills.frenzy, '✨ x' + S.frenzyMult + ' · ' + S.frenzyT.toFixed(1) + ' с'); }
+    else pills.frenzy.classList.add('hidden');
+    // хроно
+    if (S.chronoT > 0) { pills.chrono.classList.remove('hidden'); pills.chrono.classList.add('hot');
+      setText(pills.chrono, '⏳ x' + D.chronoMult.toFixed(2) + ' · ' + S.chronoT.toFixed(1) + ' с'); }
+    else pills.chrono.classList.add('hidden');
+    // гейзер / копилка
+    if (S.lv.geyser > 0) { pills.geyser.classList.remove('hidden');
+      setText(pills.geyser, '⛲ через ' + Math.ceil(D.geyserPeriod - S.geyserT) + ' с'); }
+    else pills.geyser.classList.add('hidden');
+    if (S.lv.vault > 0) { pills.vault.classList.remove('hidden');
+      setText(pills.vault, '🏦 через ' + Math.ceil(VAULT_PERIOD - S.vaultT) + ' с'); }
+    else pills.vault.classList.add('hidden');
+
+    // кнопка хроно
+    if (S.lv.chrono < 1) { btnChrono.disabled = true; setText(btnChrono, '⏳ Хронокристалл закрыт'); }
+    else if (S.chronoT > 0) { btnChrono.disabled = true; setText(btnChrono, '⏳ Ускорение ' + S.chronoT.toFixed(1) + ' с'); }
+    else if (S.chronoCd > 0) { btnChrono.disabled = true; setText(btnChrono, '⏳ Откат ' + Math.ceil(S.chronoCd) + ' с'); }
+    else { btnChrono.disabled = false; setText(btnChrono, '⏳ Ускорить x' + D.chronoMult.toFixed(2)); }
+
+    // пожиратель
+    if (S.lv.devourer > 0) {
+      devourerEl.classList.remove('hidden');
+      setText(devAmount, fmt(S.devStore));
+      devourerEl.classList.toggle('full', S.devStore >= Math.max(1000, s * D.devourCap) * 0.999);
+    } else devourerEl.classList.add('hidden');
+
+    // плашки улучшений
+    for (let i = 0; i < UPGRADES.length; i++) {
+      const u = UPGRADES[i], t = tileEls[u.id], lv = S.lv[u.id];
+      const locked = S.life < u.unlock;
+      if (!locked && !S.notified[u.id]) {
+        S.notified[u.id] = 1;
+        if (S.life > 0) { Sound.unlockTile(); toast('🔓 Открыто: ' + u.name); }
+      }
+      t.b.classList.toggle('locked', locked);
+      t.b.classList.toggle('maxed', lv >= u.max);
+      setText(t.lvl, lv >= u.max ? 'ур. ' + lv + ' · МАКС' : 'ур. ' + lv + (u.max < 9999 ? ' / ' + u.max : ''));
+      setText(t.info, locked ? 'Откроется, когда всего добыто ' + fmt(u.unlock) + ' искр.' : u.info(lv));
+      let n = 1, cost = priceAt(u, lv);
+      if (!locked && lv < u.max) {
+        const can = affordable(u, lv);
+        n = (buyAmount === 'max') ? Math.max(1, can) : Math.min(buyAmount, u.max - lv);
+        cost = bulkCost(u, lv, n);
+      }
+      if (locked) setText(t.cost, '🔒 ' + fmt(u.unlock));
+      else if (lv >= u.max) setText(t.cost, 'МАКС');
+      else setText(t.cost, fmt(cost) + (n > 1 ? ' (x' + n + ')' : ''));
+      t.b.classList.toggle('can', !locked && lv < u.max && S.sparks >= cost);
+      t.barI.style.width = (lv >= u.max ? 100 : clamp(S.sparks / cost * 100, 0, 100)) + '%';
+    }
+  }
+
+  /* ---------- тосты ---------- */
+  function toast(text) {
+    const d = document.createElement('div');
+    d.className = 'toast'; d.textContent = text;
+    toasts.appendChild(d);
+    while (toasts.children.length > 4) toasts.removeChild(toasts.firstChild);
+    setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 300); }, 2600);
+  }
+
+  /* ---------- модалки ---------- */
+  let modalOpen = false;
+  function modal(title, lines, buttons) {
+    setText(modalTitle, title);
+    modalBody.textContent = '';
+    lines.forEach(function (ln) {
+      if (typeof ln === 'string') {
+        const p = document.createElement('p'); p.textContent = ln; modalBody.appendChild(p);
+      } else {
+        const row = document.createElement('div'); row.className = 'mrow';
+        const a = document.createElement('span'); a.textContent = ln[0];
+        const b = document.createElement('b'); b.textContent = ln[1];
+        row.appendChild(a); row.appendChild(b); modalBody.appendChild(row);
+      }
+    });
+    modalActions.textContent = '';
+    buttons.forEach(function (btn) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn' + (btn.cls ? ' ' + btn.cls : '');
+      b.textContent = btn.text;
+      b.addEventListener('click', function () { if (btn.keep !== true) closeModal(); if (btn.fn) btn.fn(); });
+      modalActions.appendChild(b);
+    });
+    modalVeil.classList.remove('hidden');
+    modalOpen = true;
+  }
+  function closeModal() { modalVeil.classList.add('hidden'); modalOpen = false; }
+
+  function openRules(first) {
+    modal('CristalCliker', [
+      'Бей по бирюзовому кристаллу — из него вылетают искры. Искры и есть валюта, и есть очки.',
+      'Очки = всё добытое за всё время (даже то, что уже потрачено). Чем больше — тем лучше.',
+      'Слева кристалл, справа 20 улучшений. Первое — «Огранка» (+1 к силе клика, до 100 ур.). Примерно на 10-м уровне спокойно копишь на вторую плашку — «Мага», который кликает за тебя.',
+      'Дальше: посох разгоняет магов, друза даёт пассивный доход, криты, комбо, золотые искры, пожиратель, гейзер и «Сердце кристалла» (x2 ко всему).',
+      'Управление: ЛКМ / тап по кристаллу, Пробел — клик, P — пауза, M — звук.',
+      'Прогресс сохраняется сам. Пока игра закрыта, маги продолжают работать (эффективность растит «Эхо-камера»).'
+    ], [{ text: first ? 'Начать добычу' : 'Понятно', cls: 'primary' }]);
+  }
+  function openSummary() {
+    modal('Итоги сессии', [
+      ['Добыто за сессию', fmt(S.session)],
+      ['Всего добыто (очки)', fmt(S.life)],
+      ['Рекорд', fmt(Math.max(BEST.score, Math.floor(S.life)))],
+      ['Кликов руками', fmt(S.clicks)],
+      ['Автоклики (маги+голем)', fmt(Math.floor(S.autoClicks))],
+      ['Добыча в секунду', fmt(sps())],
+      ['Лучшая добыча/с', fmt(S.bestSps)],
+      ['Уровней улучшений', String(totalLevels())],
+      ['В игре', fmtTime(S.time)]
+    ], [
+      { text: 'Продолжить', cls: 'primary' },
+      { text: '← К играм', cls: 'ghost', fn: function () { location.href = '../index.html'; } }
+    ]);
+  }
+  function openReset() {
+    modal('Сбросить прогресс?', [
+      'Кристалл погаснет: искры, улучшения и статистика обнулятся.',
+      'Рекорд и история результатов останутся — они уйдут в таблицу лидеров.'
+    ], [
+      { text: 'Стереть', cls: 'danger', fn: hardReset },
+      { text: 'Отмена', cls: 'ghost' }
+    ]);
+  }
+  function hardReset() {
+    const snd = S.sound;
+    S = DEF(); S.sound = snd;
+    removeGolden();
+    hint.classList.remove('gone');
+    recalc(); refreshUI(); save();
+    toast('Прогресс сброшен. Кристалл снова холоден.');
+  }
+
+  /* ---------- рекорды ---------- */
+  function makeMeta() {
+    return {
+      mode: 'classic',
+      clicks: S.clicks,
+      autoClicks: Math.floor(S.autoClicks),
+      sps: Math.round(sps()),
+      bestSps: Math.round(S.bestSps),
+      playtime: Math.round(S.time),
+      levels: totalLevels()
+    };
+  }
+  function readBest() {
+    try {
+      const o = JSON.parse(localStorage.getItem(K.best) || 'null');
+      if (o && typeof o.score === 'number' && isFinite(o.score)) return o;
+    } catch (e) {}
+    return null;
+  }
+  function writeBest() {
+    const sc = Math.floor(S.life);
+    if (sc <= BEST.score) return;
+    BEST = { score: sc, timestamp: Date.now(), uid: 'guest', game: GAME_ID, meta: makeMeta() };
+    try { localStorage.setItem(K.best, JSON.stringify(BEST)); } catch (e) {}
+  }
+  function pushHistory() {
+    const sc = Math.floor(S.life);
+    if (sc <= 0) return;
+    let h = [];
+    try { const p = JSON.parse(localStorage.getItem(K.history) || '[]'); if (Array.isArray(p)) h = p; } catch (e) { h = []; }
+    if (h.length && h[h.length - 1] && h[h.length - 1].score === sc) return;
+    h.push({ score: sc, timestamp: Date.now(), uid: 'guest', game: GAME_ID, meta: makeMeta() });
+    while (h.length > 100) h.shift();
+    try { localStorage.setItem(K.history, JSON.stringify(h)); } catch (e) {}
+  }
+
+  /* ---------- сохранение ---------- */
+  function save() {
+    S.lastSeen = Date.now();
+    try {
+      localStorage.setItem(K.save, JSON.stringify(S));
+      setText(saveState, 'сохранено ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+    } catch (e) { setText(saveState, 'хранилище недоступно'); }
+    writeBest();
+  }
+  function load() {
+    let raw = null;
+    try { raw = localStorage.getItem(K.save); } catch (e) {}
+    const b = readBest(); if (b) BEST = b;
+    if (!raw) return false;
+    try {
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return false;
+      const d = DEF();
+      for (const k in d) {
+        if (k === 'lv' || k === 'notified') continue;
+        if (typeof d[k] === 'number') S[k] = num(o[k], d[k]);
+        else if (typeof d[k] === 'boolean') S[k] = (typeof o[k] === 'boolean') ? o[k] : d[k];
+      }
+      UPGRADES.forEach(function (u) { S.lv[u.id] = clamp(Math.floor(num(o.lv && o.lv[u.id], 0)), 0, u.max); });
+      if (o.notified && typeof o.notified === 'object') S.notified = o.notified;
+      S.paused = false; S.combo = 1; S.comboT = 0; S.session = 0;
+      S.staffT = 0; S.chronoT = 0; S.frenzyT = 0; S.frenzyMult = 1;
+      S.staffCd = 0; S.chronoCd = 0; S.golemAcc = 0;
+      return true;
+    } catch (e) { return false; }
+  }
+  function offlineGain(seconds, silent) {
+    if (!(seconds > 60)) return 0;
+    const capped = Math.min(seconds, D.offCap);
+    const got = gain(sps() * capped * D.offEff);
+    if (got > 0 && !silent) {
+      modal('Пока тебя не было', [
+        ['Прошло', fmtTime(seconds)],
+        ['Зачтено', fmtTime(capped)],
+        ['Эффективность', Math.round(D.offEff * 100) + '%'],
+        ['Маги добыли', fmt(got)]
+      ], [{ text: 'Забрать', cls: 'primary' }]);
+    } else if (got > 0) toast('Офлайн-добыча: +' + fmt(got));
+    return got;
+  }
+
+  /* ---------- тема / звук / пауза ---------- */
+  function loadTheme() {
+    let t = null;
+    try { t = localStorage.getItem(K.theme); } catch (e) {}
+    if (t !== 'dark' && t !== 'light') {
+      // сайт хранит тему в ключе 'theme' — только читаем, не пишем
+      let site = null;
+      try { site = localStorage.getItem('theme'); } catch (e) {}
+      if (site === 'dark' || site === 'light') t = site;
+      else t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    applyTheme(t);
+  }
+  function applyTheme(t) {
+    document.body.classList.toggle('dark', t === 'dark');
+    setText($('btnTheme'), t === 'dark' ? '☀️' : '🌙');
+  }
+  function toggleTheme() {
+    const t = document.body.classList.contains('dark') ? 'light' : 'dark';
+    applyTheme(t);
+    try { localStorage.setItem(K.theme, t); } catch (e) {}
+  }
+  function toggleSound() {
+    S.sound = !S.sound;
+    updateSoundBtn();
+    if (S.sound) { Sound.unlock(); Sound.upgrade(); }
+    save();
+  }
+  function updateSoundBtn() { setText($('btnSound'), S.sound ? '🔊' : '🔇'); }
+  function setPause(v) {
+    S.paused = v;
+    pauseOverlay.classList.toggle('hidden', !v);
+    document.body.classList.toggle('paused', v);
+    setText($('btnPause'), v ? '▶' : '⏸');
+    if (v) save(); else S.lastSeen = Date.now();
+  }
+
+  /* ---------- события ---------- */
+  function markGesture() { gestured = true; Sound.unlock(); }
+  function bindEvents() {
+    document.addEventListener('pointerdown', markGesture, true);
+    document.addEventListener('keydown', markGesture, true);
+
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target.closest('button')) return;
+      doClick(true, e.clientX, e.clientY);
+    });
+    stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    crystal.addEventListener('keydown', function (e) {
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); doClick(true, cX, cY); }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.code === 'Escape' && modalOpen) { closeModal(); return; }
+      if (e.code === 'Space') {
+        if (modalOpen) return;
+        e.preventDefault(); doClick(true, cX, cY);
+      } else if (e.code === 'KeyP') { if (!modalOpen) setPause(!S.paused); }
+      else if (e.code === 'KeyM') { toggleSound(); }
+    });
+
+    $('btnHelp').addEventListener('click', function () { openRules(false); });
+    $('btnSummary').addEventListener('click', openSummary);
+    $('btnSound').addEventListener('click', toggleSound);
+    $('btnTheme').addEventListener('click', toggleTheme);
+    $('btnPause').addEventListener('click', function () { setPause(!S.paused); });
+    $('btnResume').addEventListener('click', function () { setPause(false); });
+    $('btnReset').addEventListener('click', openReset);
+    btnChrono.addEventListener('click', activateChrono);
+    devourerEl.addEventListener('click', function (e) { e.stopPropagation(); popDevourer(); });
+    modalVeil.addEventListener('click', function (e) { if (e.target === modalVeil) closeModal(); });
+
+    const ba = $('buyAmount');
+    ba.addEventListener('click', function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      buyAmount = (b.dataset.n === 'max') ? 'max' : parseInt(b.dataset.n, 10);
+      for (let i = 0; i < ba.children.length; i++) ba.children[i].classList.toggle('active', ba.children[i] === b);
+      refreshUI();
+    });
+
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, { passive: true });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { save(); pushHistory(); }
+      else {
+        const away = (Date.now() - S.lastSeen) / 1000;
+        if (!S.paused) offlineGain(away, true);
+        S.lastSeen = Date.now(); lastFrame = performance.now();
+      }
+    });
+    window.addEventListener('pagehide', function () { save(); pushHistory(); });
+  }
+
+  /* ---------- главный цикл ---------- */
+  let uiAcc = 0, saveAcc = 0, histAcc = 0, mageAcc = 0, measAcc = 0, lastFrame = 0;
+  function tick(dt) {
+    S.time += dt;
+    if (S.comboT > 0) S.comboT -= dt;
+    else if (S.combo > 1) S.combo = Math.max(1, S.combo - 0.6 * dt);
+
+    if (S.staffT > 0) { S.staffT -= dt; if (S.staffT <= 0) { S.staffT = 0; S.staffCd = D.staffCd; } }
+    else if (S.staffCd > 0) S.staffCd = Math.max(0, S.staffCd - dt);
+    if (S.lv.staff > 0 && S.staffT <= 0 && S.staffCd <= 0 && S.staffCharge >= STAFF_CLICKS) activateStaff();
+
+    if (S.chronoT > 0) S.chronoT = Math.max(0, S.chronoT - dt);
+    if (S.chronoCd > 0) S.chronoCd = Math.max(0, S.chronoCd - dt);
+    if (S.frenzyT > 0) { S.frenzyT = Math.max(0, S.frenzyT - dt); if (S.frenzyT === 0) S.frenzyMult = 1; }
+
+    const s = sps();
+    gain(s * dt);
+    S.autoClicks += D.mageRate * staffMult() * dt;
+    if (s > S.bestSps) S.bestSps = s;
+
+    if (D.mageRate > 0) {
+      mageAcc += dt;
+      if (mageAcc >= 0.16) { mageAcc = 0; FX.burst(cX, cY, 3, false, true); Sound.mage(); }
+    }
+    if (D.golemRate > 0) {
+      S.golemAcc += D.golemRate * dt;
+      let guard = 0;
+      while (S.golemAcc >= 1 && guard < 20) { S.golemAcc -= 1; guard++; doClick(false, cX, cY); }
+    }
+    if (S.lv.vault > 0) {
+      S.vaultT += dt;
+      if (S.vaultT >= VAULT_PERIOD) {
+        S.vaultT -= VAULT_PERIOD;
+        const p = Math.min(S.sparks * D.vaultRate, s * 120);
+        if (p > 0) { gain(p); FX.pop(cX, cY - 40, '+' + fmt(p) + ' %', false, '#86efac'); }
+      }
+    }
+    if (S.lv.geyser > 0) {
+      S.geyserT += dt;
+      if (S.geyserT >= D.geyserPeriod) {
+        S.geyserT = 0;
+        const p = gain(s * D.geyserPower);
+        FX.burst(cX, cY, 30, false, false); FX.ring(cX, cY);
+        FX.pop(cX, cY - 60, 'ГЕЙЗЕР +' + fmt(p), true);
+        Sound.geyser();
+      }
+    }
+    if (S.lv.luck > 0) {
+      if (goldenEl) { goldenT -= dt; if (goldenT <= 0) removeGolden(); }
+      else { S.luckT -= dt; if (S.luckT <= 0) { spawnGolden(); S.luckT = D.luckInterval * (0.75 + Math.random() * 0.5); } }
+    }
+
+    saveAcc += dt; if (saveAcc >= 5) { saveAcc = 0; save(); }
+    histAcc += dt; if (histAcc >= HIST_EVERY) { histAcc = 0; pushHistory(); }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.25, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    if (!S.paused && !document.hidden) tick(dt);
+    cScale += (1 - cScale) * Math.min(1, dt * 12);
+    crystalArt.style.transform = 'scale(' + cScale.toFixed(3) + ')';
+    glow.style.opacity = String(clamp(0.45 + (S.combo - 1) * 0.25 + (S.staffT > 0 ? 0.3 : 0) + (S.frenzyT > 0 ? 0.25 : 0), 0.35, 1));
+    FX.update(dt); FX.draw();
+    uiAcc += dt; if (uiAcc >= 0.1) { uiAcc = 0; refreshUI(); }
+    measAcc += dt; if (measAcc >= 0.5) { measAcc = 0; measure(); }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- старт ---------- */
+  function init() {
+    // TODO: заменить заглушку assets/crystal.svg своим кристаллом (512x512, PNG с прозрачностью или SVG)
+    crystalArt.src = 'assets/crystal.' + ART_EXT;
+    crystalArt.addEventListener('error', function () { crystalArt.style.display = 'none'; });
+    loadTheme();
+    buildTiles();
+    buildEffects();
+    bindEvents();
+    const had = load();
+    recalc();
+    measure();
+    updateSoundBtn();
+    if (had) { offlineGain((Date.now() - S.lastSeen) / 1000, false); S.lastSeen = Date.now(); }
+    else openRules(true);
+    if (S.clicks >= 12) hint.classList.add('gone');
+    refreshUI();
+    lastFrame = performance.now();
+    requestAnimationFrame(frame);
+  }
+  init();
+})();
