@@ -1231,6 +1231,7 @@ function showNotifyToast(items) {
 async function checkNotifications() {
   if (!currentUserProfile) return;
   createBellButton();
+  checkLeaderboard();
   try {
     const items = await fetchRecentLogs();
 
@@ -1624,6 +1625,45 @@ document.addEventListener('click', e => {
 });
 const infoBodyEl = document.getElementById('info-body');
 if (infoBodyEl) new MutationObserver(() => markInfoSeen()).observe(infoBodyEl, { childList: true, subtree: true });
+// ==== ТАБЛИЦА ЛИДЕРОВ: ЕЖЕНЕДЕЛЬНОЕ УВЕДОМЛЕНИЕ ====
+const LB_TZ_MIN = 240; // UTC+4, граница — воскресенье 12:00
+function lbWeekStart(ts) {
+  const local = new Date(ts + LB_TZ_MIN * 60000);
+  const day = local.getUTCDay();
+  const sundayLocal = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - day, 12, 0, 0);
+  let start = sundayLocal - LB_TZ_MIN * 60000;
+  if (start > ts) start -= 7 * 86400000;
+  return start;
+}
+function checkLeaderboard() {
+  if (!currentUserProfile) return;
+  const ws = lbWeekStart(Date.now());
+  const readKey = `lb_read_${currentUserProfile.uid}`;
+  const toastKey = `lb_toast_${currentUserProfile.uid}`;
+  const read = Number(localStorage.getItem(readKey) || 0);
+  const item = document.querySelector('.drawer-item[data-menu="games"]');
+  if (item) {
+    let b = item.querySelector('.drawer-badge');
+    if (ws > read) {
+      if (!b) { b = document.createElement('span'); b.className = 'drawer-badge'; item.appendChild(b); }
+      b.textContent = '1';
+    } else if (b) b.remove();
+  }
+  const toasted = Number(localStorage.getItem(toastKey) || 0);
+  if (!toasted) { localStorage.setItem(toastKey, String(ws)); return; }
+  if (ws > toasted) {
+    localStorage.setItem(toastKey, String(ws));
+    const toast = document.createElement('div');
+    toast.className = 'notify-toast';
+    toast.innerHTML = `<div class="notify-toast-head"><span>🏆 Таблица лидеров обновлена</span><button class="notify-toast-close">×</button></div><div class="notify-toast-body">Новая неделя — новые рекорды. Загляни, кто наверху!</div><button class="notify-toast-all">Открыть таблицу</button>`;
+    document.body.appendChild(toast);
+    const remove = () => toast.remove();
+    toast.querySelector('.notify-toast-close').addEventListener('click', remove);
+    toast.querySelector('.notify-toast-all').addEventListener('click', () => { location.href = './games/?lb=1'; });
+    setTimeout(remove, 12000);
+  }
+}
+
 // ==== ОБНОВЛЕНИЕ ====
 async function refresh(instant = false) {
   const weekNumber = getWeekNumber(currentWeekOffset);
@@ -1656,7 +1696,7 @@ async function refresh(instant = false) {
     initSubgroupFilter();
     await refresh();
     status.textContent = `Обновлено: ${new Date().toLocaleTimeString('ru-RU')}`;
-    setInterval(refresh, 60000);
+    setInterval(() => { refresh(); checkLeaderboard(); }, 60000);
   } catch (err) {
     console.error(err);
     status.textContent = snap ? 'Офлайн: показана сохранённая версия' : 'Ошибка загрузки: ' + err.message;
