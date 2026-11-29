@@ -348,7 +348,7 @@ async function renderSchedule(weekNumber, instant = false) {
   const container = document.getElementById('schedule');
   container.innerHTML = '';
   const todayKey = JS_DAY_TO_KEY[new Date().getDay()];
-  const isCurrentWeek = currentWeekOffset === 0;
+  const isCurrentWeek = currentWeekOffset === 0 && new Date().getDay() !== 0;
 
   // ДЗ и overrides: при instant — из кэша, иначе из Firestore с обновлением кэша
   let hw = {};
@@ -559,7 +559,7 @@ async function openPairModal(pair) {
         <button id="hw-save" class="auth-btn" style="width:100%;">${hwData ? 'Обновить ДЗ (Админ)' : 'Сохранить ДЗ'}</button>
       `;
     } else {
-      html += `<div style="font-size:12px;color:var(--muted);font-style:italic;">Редактирование доступно только автору или админу.</div>`;
+      html += `<div style="font-size:12px;color:var(--muted);font-style:italic;">Изменить ДЗ может только админ.</div>`;
     }
 
     modalBody.innerHTML = html;
