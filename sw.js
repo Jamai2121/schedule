@@ -6,7 +6,6 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './data/schedule.json',
-  './data/homework.json',
   './data/books.json',
   './data/info.json',
   './data/overrides.json',
