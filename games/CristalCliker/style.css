@@ -194,11 +194,11 @@ body:not(.dark) .scene-vignette { background: radial-gradient(120% 90% at 50% 45
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
-.stage.quake { animation: quake .22s steps(4); }
+.crystal-wrap.quake { animation: floaty 5s ease-in-out infinite, quake .22s steps(4); }
 @keyframes quake {
-  0% { transform: translate(0,0); } 25% { transform: translate(-4px,2px); }
-  50% { transform: translate(3px,-3px); } 75% { transform: translate(-2px,-1px); }
-  100% { transform: translate(0,0); }
+  0% { translate: 0 0; rotate: 0deg; } 25% { translate: -5px 2px; rotate: -1.5deg; }
+  50% { translate: 4px -3px; rotate: 1.5deg; } 75% { translate: -2px -1px; rotate: -.5deg; }
+  100% { translate: 0 0; rotate: 0deg; }
 }
 .combo-row {
   display: flex; align-items: center; gap: 10px; width: 100%; max-width: 460px;
@@ -498,13 +498,47 @@ body:not(.dark) .tile-icon { background: linear-gradient(160deg, #2b3566, #131a3
 
 /* ---------- адаптив ---------- */
 @media (max-width: 1080px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: 1fr; position: relative; }
   .tiles { max-height: none; overflow: visible; }
-  .stage { min-height: 420px; }
+  .stage { min-height: 420px; position: relative; z-index: 10; }
   .rune-ring { width: min(64vh, 460px); }
-  .orbit { width: min(58vh, 400px); }
+  .shards { width: min(58vh, 400px); }
   .crystal-wrap { width: min(44vh, 300px); }
   .pedestal { width: min(46vh, 320px); }
+  .shop {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-height: 70vh;
+    transform: translateY(100%);
+    transition: transform 0.3s ease-out;
+    z-index: 100;
+    border-radius: 20px 20px 0 0;
+  }
+  .shop.open { transform: translateY(0); }
+  .shop-toggle {
+    display: block;
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 101;
+    background: linear-gradient(180deg, #6ea8ff, #2f6bff);
+    color: #04121c;
+    border: 3px solid var(--ink);
+    padding: 12px 32px;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.45), inset 0 -3px 0 rgba(0,0,0,0.25), 0 4px 0 var(--ink);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .shop-toggle:active { transform: translateX(-50%) translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), 0 1px 0 var(--ink); }
+  .shop-toggle.hidden { display: none; }
 }
 @media (max-width: 620px) {
   .hud { gap: 6px; }
@@ -530,9 +564,8 @@ body:not(.dark) .tile-icon { background: linear-gradient(160deg, #2b3566, #131a3
   .crystal-zone { min-height: 220px; }
   .crystal-wrap { width: min(46vw, 190px); }
   .rune-ring { width: min(72vw, 280px); }
-  .orbit { width: min(66vw, 250px); }
-  .orbit i { width: 12px; height: 18px; }
-  .stg-7 .orbit i:nth-child(1), .stg-7 .orbit i:nth-child(3), .stg-7 .orbit i:nth-child(5) { width: 10px; height: 32px; }
+  .shards { width: min(66vw, 250px); }
+  .shards i { width: 11px; height: 17px; }
   .pedestal { width: min(60vw, 230px); height: 46px; }
   .combo-row { font-size: 10px; }
   .hint { font-size: 10px; }
@@ -545,9 +578,10 @@ body:not(.dark) .tile-icon { background: linear-gradient(160deg, #2b3566, #131a3
   .tile-tag { display: none; }
   .devourer { width: 52px; height: 52px; right: 6px; bottom: 6px; }
   .devourer i { width: 38px; height: 32px; }
+  .shop-toggle { padding: 10px 24px; font-size: 12px; bottom: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-img, .dust span, .crystal-wrap, .crystal-glow, .devourer i, .golden, .rune-ring, .orbit, .orbit i { animation: none !important; }
   .golden { left: 42%; }
-  .stage.quake { animation: none; }
+  .crystal-wrap.quake { animation: floaty 5s ease-in-out infinite; }
 }
