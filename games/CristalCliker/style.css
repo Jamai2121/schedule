@@ -218,23 +218,41 @@ body:not(.dark) .scene-vignette { background: radial-gradient(120% 90% at 50% 45
 .stage.frenzy .rune-ring { filter: hue-rotate(-60deg) saturate(1.4); opacity: .85; }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-.shards { position: absolute; width: min(70vh, 540px); aspect-ratio: 1/1; pointer-events: none; }
-.shards i {
-  position: absolute; width: 16px; height: 24px;
+.orbit { position: absolute; width: min(70vh, 540px); aspect-ratio: 1/1; pointer-events: none; animation: orbitSpin 30s linear infinite; }
+.orbit i {
+  position: absolute; width: 18px; height: 26px;
+  background: linear-gradient(160deg, #8d8798, #565064 55%, #3a3547);
+  clip-path: polygon(50% 0, 92% 30%, 78% 92%, 22% 100%, 8% 40%);
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));
+  animation: shardFloat 7s ease-in-out infinite;
+}
+.orbit i:nth-child(1) { left: 6%; top: 34%; animation-delay: -0.4s; }
+.orbit i:nth-child(2) { left: 88%; top: 26%; animation-delay: -2.1s; }
+.orbit i:nth-child(3) { left: 12%; top: 72%; animation-delay: -3.4s; }
+.orbit i:nth-child(4) { left: 86%; top: 66%; animation-delay: -1.2s; }
+.orbit i:nth-child(5) { left: 46%; top: 4%; animation-delay: -4.6s; }
+.orbit i:nth-child(6) { left: 60%; top: 90%; animation-delay: -5.5s; }
+@keyframes orbitSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes shardFloat { 0%,100% { translate: 0 0; rotate: -8deg; } 50% { translate: 6px -20px; rotate: 12deg; } }
+/* стадии огранки: 1-2 камень без орбиты, 3-5 каменные куски, 6 бирюза, 7 три кристалла */
+.stg-1 .orbit, .stg-2 .orbit { opacity: 0; }
+.stg-5 .orbit i:nth-child(2), .stg-5 .orbit i:nth-child(4), .stg-5 .orbit i:nth-child(6) {
   background: linear-gradient(160deg, #cffafe, #22d3ee 55%, #0e7490);
   clip-path: polygon(50% 0, 100% 38%, 62% 100%, 20% 78%);
   filter: drop-shadow(0 0 8px rgba(34,211,238,0.8));
-  animation: shardFloat 7s ease-in-out infinite;
 }
-.shards i:nth-child(1) { left: 4%; top: 30%; animation-delay: -0.4s; }
-.shards i:nth-child(2) { left: 88%; top: 22%; animation-delay: -2.1s; transform: scale(.8); }
-.shards i:nth-child(3) { left: 12%; top: 74%; animation-delay: -3.4s; transform: scale(1.2); }
-.shards i:nth-child(4) { left: 84%; top: 68%; animation-delay: -1.2s; }
-.shards i:nth-child(5) { left: 46%; top: 6%; animation-delay: -4.6s; transform: scale(.7); }
-.shards i:nth-child(6) { left: 62%; top: 88%; animation-delay: -5.5s; transform: scale(.9); }
-@keyframes shardFloat {
-  0%,100% { translate: 0 0; rotate: -8deg; }
-  50% { translate: 6px -22px; rotate: 12deg; }
+.stg-6 .orbit i {
+  background: linear-gradient(160deg, #cffafe, #22d3ee 55%, #0e7490);
+  clip-path: polygon(50% 0, 100% 38%, 62% 100%, 20% 78%);
+  filter: drop-shadow(0 0 8px rgba(34,211,238,0.8));
+}
+.stg-7 .orbit { animation-duration: 44s; }
+.stg-7 .orbit i { display: none; }
+.stg-7 .orbit i:nth-child(1), .stg-7 .orbit i:nth-child(3), .stg-7 .orbit i:nth-child(5) {
+  display: block; width: 15px; height: 46px;
+  background: linear-gradient(170deg, #ffffff, #9df6ff 30%, #22d3ee 62%, #0e7490);
+  clip-path: polygon(50% 0, 100% 26%, 82% 100%, 18% 100%, 0 26%);
+  filter: drop-shadow(0 0 12px rgba(127,249,255,0.95));
 }
 
 .pedestal {
@@ -320,7 +338,7 @@ body:not(.dark) .scene-vignette { background: radial-gradient(120% 90% at 50% 45
 @keyframes goldenDrift { from { left: -46px; } to { left: 100%; } }
 @keyframes goldenSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 body.paused .golden, body.paused .crystal-wrap, body.paused .crystal-glow,
-body.paused .devourer i, body.paused .rune-ring, body.paused .shards i,
+body.paused .devourer i, body.paused .rune-ring, body.paused .orbit,
 body.paused .scene-img, body.paused .dust span { animation-play-state: paused; }
 
 /* ---------- магазин в резной раме ---------- */
@@ -484,7 +502,7 @@ body:not(.dark) .tile-icon { background: linear-gradient(160deg, #2b3566, #131a3
   .tiles { max-height: none; overflow: visible; }
   .stage { min-height: 420px; }
   .rune-ring { width: min(64vh, 460px); }
-  .shards { width: min(58vh, 400px); }
+  .orbit { width: min(58vh, 400px); }
   .crystal-wrap { width: min(44vh, 300px); }
   .pedestal { width: min(46vh, 320px); }
 }
@@ -512,8 +530,9 @@ body:not(.dark) .tile-icon { background: linear-gradient(160deg, #2b3566, #131a3
   .crystal-zone { min-height: 220px; }
   .crystal-wrap { width: min(46vw, 190px); }
   .rune-ring { width: min(72vw, 280px); }
-  .shards { width: min(66vw, 250px); }
-  .shards i { width: 11px; height: 17px; }
+  .orbit { width: min(66vw, 250px); }
+  .orbit i { width: 12px; height: 18px; }
+  .stg-7 .orbit i:nth-child(1), .stg-7 .orbit i:nth-child(3), .stg-7 .orbit i:nth-child(5) { width: 10px; height: 32px; }
   .pedestal { width: min(60vw, 230px); height: 46px; }
   .combo-row { font-size: 10px; }
   .hint { font-size: 10px; }
@@ -528,7 +547,7 @@ body:not(.dark) .tile-icon { background: linear-gradient(160deg, #2b3566, #131a3
   .devourer i { width: 38px; height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .scene-img, .dust span, .crystal-wrap, .crystal-glow, .devourer i, .golden, .rune-ring, .shards i { animation: none !important; }
+  .scene-img, .dust span, .crystal-wrap, .crystal-glow, .devourer i, .golden, .rune-ring, .orbit, .orbit i { animation: none !important; }
   .golden { left: 42%; }
   .stage.quake { animation: none; }
 }
