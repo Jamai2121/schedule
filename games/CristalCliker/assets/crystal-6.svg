@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="frag" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#c3bbd0"/><stop offset="1" stop-color="#4a4356"/>
+</linearGradient>
+
+<linearGradient id="ccCrownL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0f8fc"/><stop offset=".5" stop-color="#7fcdd5"/><stop offset="1" stop-color="#2a8c9c"/></linearGradient>
+<linearGradient id="ccCrownC" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#f5ffff"/><stop offset=".45" stop-color="#b3dfe4"/><stop offset="1" stop-color="#5baab5"/></linearGradient>
+<linearGradient id="ccCrownR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ed6df"/><stop offset=".55" stop-color="#2a8c9c"/><stop offset="1" stop-color="#0f4c56"/></linearGradient>
+<linearGradient id="ccBodyL" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#7fcdd5"/><stop offset=".55" stop-color="#148495"/><stop offset="1" stop-color="#185863"/></linearGradient>
+<linearGradient id="ccBodyC" x1=".5" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#c9ecf0"/><stop offset=".3" stop-color="#7cc3cb"/><stop offset=".72" stop-color="#1a8594"/><stop offset="1" stop-color="#0e6572"/></linearGradient>
+<linearGradient id="ccBodyR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43b0bd"/><stop offset=".5" stop-color="#0e6572"/><stop offset="1" stop-color="#06333d"/></linearGradient>
+<linearGradient id="ccRim" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#8ed4db"/><stop offset=".7" stop-color="#2298a8"/><stop offset="1" stop-color="#0e6572"/></linearGradient>
+<linearGradient id="ccViolet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c0b6d4"/><stop offset="1" stop-color="#5e5296"/></linearGradient>
+<linearGradient id="ccRaw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8d4d8"/><stop offset="1" stop-color="#3e7a85"/></linearGradient>
+<linearGradient id="shardGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8d4d8"/><stop offset=".5" stop-color="#3e7a85"/><stop offset="1" stop-color="#1a3a42"/></linearGradient>
+
+<radialGradient id="ccCore" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e0f8fc" stop-opacity=".7"/><stop offset=".45" stop-color="#8ed4db" stop-opacity=".4"/><stop offset="1" stop-color="#2298a8" stop-opacity="0"/></radialGradient>
+<radialGradient id="ccAura" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2298a8" stop-opacity=".30"/><stop offset=".55" stop-color="#0e6572" stop-opacity=".12"/><stop offset="1" stop-color="#0e6572" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5">
+<stop offset="0" stop-color="#8ed4db" stop-opacity=".4"/>
+<stop offset=".5" stop-color="#2298a8" stop-opacity=".15"/>
+<stop offset="1" stop-color="#2298a8" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="shardGlow" cx=".5" cy=".5" r=".5">
+<stop offset="0" stop-color="#8ed4db" stop-opacity=".5"/>
+<stop offset=".6" stop-color="#8ed4db" stop-opacity=".2"/>
+<stop offset="1" stop-color="#8ed4db" stop-opacity="0"/>
+</radialGradient>
+</defs>
+
+<ellipse cx="256" cy="270" rx="200" ry="230" fill="url(#ccAura)"/>
+<circle cx="256" cy="270" r="160" fill="url(#glow)"/>
+
+<!-- Кристалл -->
+<g>
+<ellipse cx="256" cy="290" rx="70" ry="150" fill="url(#ccCore)"/>
+<path d="M256 128 C276 240 276 342 256 454 C236 342 236 240 256 128 Z" fill="#e0f8fc" opacity=".2"/>
+<path d="M256 196 C266 268 266 330 256 404 C246 330 246 268 256 196 Z" fill="#e0f8fc" opacity=".25"/>
+
+<path d="M256 16 L362 170 L380 318 L326 452 L256 492 L186 452 L132 318 L150 170 Z" fill="#0a3a45" opacity=".85"/>
+<path d="M256 16 L150 170 L206 170 Z" fill="url(#ccCrownL)" opacity=".9"/>
+<path d="M256 16 L206 170 L306 170 Z" fill="url(#ccCrownC)" opacity=".9"/>
+<path d="M256 16 L306 170 L362 170 Z" fill="url(#ccCrownR)" opacity=".9"/>
+<path d="M150 170 L206 170 L200 318 L226 452 L186 452 L132 318 Z" fill="url(#ccBodyL)" opacity=".9"/>
+<path d="M206 170 L306 170 L312 318 L286 452 L226 452 L200 318 Z" fill="url(#ccBodyC)" opacity=".9"/>
+<path d="M306 170 L362 170 L380 318 L326 452 L286 452 L312 318 Z" fill="url(#ccBodyR)" opacity=".9"/>
+<path d="M186 452 L226 452 L256 492 Z" fill="url(#ccBodyL)" opacity=".9"/>
+<path d="M226 452 L286 452 L256 492 Z" fill="url(#ccBodyC)" opacity=".9"/>
+<path d="M286 452 L326 452 L256 492 Z" fill="url(#ccBodyR)" opacity=".9"/>
+
+<path d="M256 16 L306 170 L256 318 Z" fill="#ffffff" opacity=".1"/>
+<path d="M256 16 L206 170 L232 170 Z" fill="#ffffff" opacity=".15"/>
+<path d="M206 170 L306 170 L312 318 L200 318 Z" fill="#ffffff" opacity=".08"/>
+<path d="M200 318 L312 318 L286 452 L226 452 Z" fill="#e0f8fc" opacity=".08"/>
+<path d="M256 318 L286 452 L256 492 Z" fill="#8ed4db" opacity=".15"/>
+<path d="M306 170 L318 173 L322 320 L312 318 Z" fill="url(#ccViolet)" opacity=".25"/>
+
+<g fill="none" stroke="#a7c9cc" stroke-opacity=".3" stroke-width="1.6" stroke-linejoin="round">
+<path d="M256 16 L206 170 L200 318 L226 452 L256 492"/>
+<path d="M256 16 L306 170 L312 318 L286 452 L256 492"/>
+<path d="M150 170 L362 170"/>
+<path d="M132 318 L380 318"/>
+<path d="M186 452 L326 452"/>
+</g>
+<path d="M256 16 L362 170 L380 318 L326 452 L256 492 L186 452 L132 318 L150 170 Z" fill="none" stroke="#0e6572" stroke-opacity=".65" stroke-width="5" stroke-linejoin="round"/>
+<path d="M256 16 L362 170 L380 318 L326 452 L256 492 L186 452 L132 318 L150 170 Z" fill="none" stroke="url(#ccRim)" stroke-width="2.6" stroke-linejoin="round"/>
+
+<g fill="#ffffff">
+<path d="M256 18 L263.3 36.7 L282 44 L263.3 51.3 L256 70 L248.7 51.3 L230 44 L248.7 36.7 Z" opacity=".8"/>
+<path d="M196 220 L200.5 231.5 L212 236 L200.5 240.5 L196 252 L191.5 240.5 L180 236 L191.5 231.5 Z" opacity=".6"/>
+<path d="M330 339 L333.6 348.4 L343 352 L333.6 355.6 L330 365 L326.4 355.6 L317 352 L326.4 348.4 Z" opacity=".5"/>
+</g>
+</g>
+
+<!-- Летающие светящиеся камешки -->
+<g>
+<!-- Светящиеся ореолы (без обводки) -->
+<g fill="url(#shardGlow)">
+<circle cx="124" cy="146" r="20"/>
+<circle cx="403" cy="164" r="18"/>
+<circle cx="90" cy="265" r="22"/>
+<circle cx="442" cy="284" r="22"/>
+<circle cx="169" cy="84" r="14"/>
+<circle cx="360" cy="84" r="15"/>
+<circle cx="128" cy="384" r="12"/>
+<circle cx="403" cy="394" r="12"/>
+<circle cx="99" cy="204" r="15"/>
+<circle cx="418" cy="114" r="12"/>
+<circle cx="71" cy="324" r="16"/>
+<circle cx="449" cy="344" r="16"/>
+<circle cx="216" cy="53" r="12"/>
+<circle cx="317" cy="63" r="13"/>
+<circle cx="375" cy="243" r="10"/>
+<circle cx="145" cy="302" r="10"/>
+<circle cx="256" cy="62" r="11"/>
+<circle cx="316" cy="433" r="10"/>
+<circle cx="186" cy="422" r="9"/>
+</g>
+
+<!-- Сами осколки -->
+<g stroke="#1a1724" stroke-width="2.2" stroke-linejoin="round">
+<!-- Серые осколки -->
+<g fill="url(#frag)">
+<g transform="translate(110,140) rotate(-25)">
+<polygon points="0,0 22,-7 28,14 7,20"/><polygon points="0,0 22,-7 13,5" fill="#e0dce8" opacity=".8"/>
+</g>
+<g transform="translate(390,160) rotate(35)">
+<polygon points="0,0 20,-9 26,12 5,18"/><polygon points="0,0 20,-9 11,4" fill="#e0dce8" opacity=".7"/>
+</g>
+<!-- Большой вытянутый камень слева -->
+<g transform="translate(70,240) rotate(-65)">
+<polygon points="0,0 22,-8 28,16 10,32 -4,16"/><polygon points="0,0 22,-8 14,12" fill="#e0dce8" opacity=".7"/>
+</g>
+<!-- Большой вытянутый камень справа -->
+<g transform="translate(420,260) rotate(55)">
+<polygon points="0,0 22,-8 28,16 10,32 -4,16"/><polygon points="0,0 22,-8 14,12" fill="#e0dce8" opacity=".7"/>
+</g>
+<g transform="translate(160,80) rotate(15)">
+<polygon points="0,0 14,-5 18,9 2,12"/><polygon points="0,0 14,-5 7,4" fill="#e0dce8" opacity=".7"/>
+</g>
+<g transform="translate(350,80) rotate(-20)">
+<polygon points="0,0 16,-6 20,10 4,14"/><polygon points="0,0 16,-6 8,4" fill="#e0dce8" opacity=".6"/>
+</g>
+<g transform="translate(120,380) rotate(-40)">
+<polygon points="0,0 12,-4 15,8 3,11"/>
+</g>
+<g transform="translate(390,390) rotate(45)">
+<polygon points="0,0 13,-5 16,9 3,12"/>
+</g>
+</g>
+
+<!-- Ромбовидные кристаллики (тускло-бирюзовые) -->
+<g stroke="#0e7490" stroke-width="1.5" stroke-linejoin="round">
+<!-- Верхний левый -->
+<g transform="translate(140, 120) rotate(-20)">
+<polygon points="0,-16 10,0 0,16 -10,0" fill="url(#shardGrad)"/>
+<polygon points="0,-16 10,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Верхний правый -->
+<g transform="translate(360, 100) rotate(15)">
+<polygon points="0,-16 10,0 0,16 -10,0" fill="url(#shardGrad)"/>
+<polygon points="0,-16 10,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Левый средний -->
+<g transform="translate(60, 180) rotate(-40)">
+<polygon points="0,-14 8,0 0,14 -8,0" fill="url(#shardGrad)"/>
+<polygon points="0,-14 8,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Правый средний -->
+<g transform="translate(450, 160) rotate(35)">
+<polygon points="0,-14 8,0 0,14 -8,0" fill="url(#shardGrad)"/>
+<polygon points="0,-14 8,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Нижний левый -->
+<g transform="translate(120, 360) rotate(-10)">
+<polygon points="0,-15 9,0 0,15 -9,0" fill="url(#shardGrad)"/>
+<polygon points="0,-15 9,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Нижний правый -->
+<g transform="translate(390, 340) rotate(25)">
+<polygon points="0,-15 9,0 0,15 -9,0" fill="url(#shardGrad)"/>
+<polygon points="0,-15 9,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Сверху по центру -->
+<g transform="translate(200, 60) rotate(5)">
+<polygon points="0,-13 7,0 0,13 -7,0" fill="url(#shardGrad)"/>
+<polygon points="0,-13 7,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<g transform="translate(310, 50) rotate(-8)">
+<polygon points="0,-13 7,0 0,13 -7,0" fill="url(#shardGrad)"/>
+<polygon points="0,-13 7,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<!-- Снизу по центру -->
+<g transform="translate(190, 460) rotate(-15)">
+<polygon points="0,-13 7,0 0,13 -7,0" fill="url(#shardGrad)"/>
+<polygon points="0,-13 7,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+<g transform="translate(330, 450) rotate(15)">
+<polygon points="0,-13 7,0 0,13 -7,0" fill="url(#shardGrad)"/>
+<polygon points="0,-13 7,0 0,0" fill="#b8d4d8" opacity=".6"/>
+</g>
+</g>
+</g>
+</g>
+
+</svg>

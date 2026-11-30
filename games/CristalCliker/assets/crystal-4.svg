@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="g1" x1="0" y1="0" x2=".6" y2="1">
+<stop offset="0" stop-color="#b3aac4"/><stop offset="1" stop-color="#6a6378"/>
+</linearGradient>
+<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#6f6780"/><stop offset="1" stop-color="#3a3446"/>
+</linearGradient>
+<linearGradient id="g3" x1="1" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#4a4356"/><stop offset="1" stop-color="#1d1a26"/>
+</linearGradient>
+<linearGradient id="frag" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#a49ab6"/><stop offset="1" stop-color="#463f52"/>
+</linearGradient>
+
+<linearGradient id="ccCrownL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b0d4d8"/><stop offset=".5" stop-color="#5c9ea6"/><stop offset="1" stop-color="#1a6a78"/></linearGradient>
+<linearGradient id="ccCrownC" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#c0d8da"/><stop offset=".45" stop-color="#8ebbbf"/><stop offset="1" stop-color="#468a91"/></linearGradient>
+<linearGradient id="ccCrownR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7eb5bc"/><stop offset=".55" stop-color="#186c78"/><stop offset="1" stop-color="#083c44"/></linearGradient>
+<linearGradient id="ccBodyL" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#5c9ea6"/><stop offset=".55" stop-color="#0b6473"/><stop offset="1" stop-color="#0e3d47"/></linearGradient>
+<linearGradient id="ccBodyC" x1=".5" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#a7c9cc"/><stop offset=".3" stop-color="#5a969e"/><stop offset=".72" stop-color="#0e6572"/><stop offset="1" stop-color="#0a4750"/></linearGradient>
+<linearGradient id="ccBodyR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b8b98"/><stop offset=".5" stop-color="#0a4750"/><stop offset="1" stop-color="#04232a"/></linearGradient>
+<linearGradient id="ccRim" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#c0d8da"/><stop offset=".35" stop-color="#71b1b8"/><stop offset=".7" stop-color="#187482"/><stop offset="1" stop-color="#0a4750"/></linearGradient>
+<linearGradient id="ccViolet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a49ab6"/><stop offset="1" stop-color="#4a3f7a"/></linearGradient>
+<!-- Градиент для сколов и неровностей -->
+<linearGradient id="ccRaw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9db4b6"/><stop offset="1" stop-color="#2e5a63"/></linearGradient>
+
+<radialGradient id="ccCore" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c0d8da" stop-opacity=".6"/><stop offset=".45" stop-color="#71b1b8" stop-opacity=".3"/><stop offset="1" stop-color="#187482" stop-opacity="0"/></radialGradient>
+<radialGradient id="ccAura" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#187482" stop-opacity=".20"/><stop offset=".55" stop-color="#0a4750" stop-opacity=".08"/><stop offset="1" stop-color="#0a4750" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5">
+<stop offset="0" stop-color="#71b1b8" stop-opacity=".3"/>
+<stop offset=".5" stop-color="#187482" stop-opacity=".1"/>
+<stop offset="1" stop-color="#187482" stop-opacity="0"/>
+</radialGradient>
+</defs>
+
+<ellipse cx="256" cy="270" rx="200" ry="230" fill="url(#ccAura)"/>
+<circle cx="256" cy="270" r="160" fill="url(#glow)"/>
+
+<!-- Кристалл (сделан более "необработанным") -->
+<g>
+<ellipse cx="256" cy="290" rx="70" ry="150" fill="url(#ccCore)"/>
+<path d="M256 128 C276 240 276 342 256 454 C236 342 236 240 256 128 Z" fill="#c0d8da" opacity=".15"/>
+<path d="M256 196 C266 268 266 330 256 404 C246 330 246 268 256 196 Z" fill="#c0d8da" opacity=".2"/>
+
+<!-- Основной силуэт, но с "зубцами" по бокам для эффекта необработанности -->
+<path d="M256 16 L345 160 L372 180 L380 318 L340 400 L326 452 L280 470 L256 492 L230 470 L186 452 L160 400 L132 318 L140 180 L166 160 Z" fill="#062832" opacity=".85"/>
+<path d="M256 16 L166 160 L206 170 Z" fill="url(#ccCrownL)" opacity=".85"/>
+<path d="M256 16 L206 170 L306 170 Z" fill="url(#ccCrownC)" opacity=".85"/>
+<path d="M256 16 L306 170 L345 160 Z" fill="url(#ccCrownR)" opacity=".85"/>
+<path d="M140 180 L166 160 L206 170 L200 318 L226 452 L186 452 L160 400 L132 318 Z" fill="url(#ccBodyL)" opacity=".85"/>
+<path d="M206 170 L306 170 L312 318 L286 452 L226 452 L200 318 Z" fill="url(#ccBodyC)" opacity=".85"/>
+<path d="M306 170 L345 160 L372 180 L380 318 L340 400 L326 452 L286 452 L312 318 Z" fill="url(#ccBodyR)" opacity=".85"/>
+<path d="M186 452 L226 452 L256 492 Z" fill="url(#ccBodyL)" opacity=".85"/>
+<path d="M226 452 L286 452 L256 492 Z" fill="url(#ccBodyC)" opacity=".85"/>
+<path d="M286 452 L326 452 L256 492 Z" fill="url(#ccBodyR)" opacity=".85"/>
+
+<!-- Добавлены "рваные" сколы и вторичные грани поверх основного (создают ощущение необработанности) -->
+<polygon points="340,400 380,318 372,340 350,410" fill="url(#ccRaw)" opacity=".7"/>
+<polygon points="160,400 132,318 140,340 165,410" fill="url(#ccRaw)" opacity=".6"/>
+<polygon points="256,16 280,80 266,110 270,160 250,120 230,70" fill="url(#ccRaw)" opacity=".5"/>
+<polygon points="150,200 180,220 165,260 140,240" fill="url(#ccRaw)" opacity=".6"/>
+<polygon points="360,210 330,240 345,280 370,250" fill="url(#ccRaw)" opacity=".6"/>
+<polygon points="200,380 240,350 260,400 210,420" fill="url(#ccRaw)" opacity=".5"/>
+<polygon points="310,360 270,390 290,430 320,400" fill="url(#ccRaw)" opacity=".5"/>
+
+<!-- Внутренние трещины и неровности -->
+<path d="M166 160 L185 220 L160 400" fill="none" stroke="#041c24" stroke-width="2.5" stroke-linejoin="round" opacity=".6"/>
+<path d="M345 160 L325 230 L340 400" fill="none" stroke="#041c24" stroke-width="2.5" stroke-linejoin="round" opacity=".6"/>
+<path d="M206 170 L220 240 L226 452" fill="none" stroke="#041c24" stroke-width="2" stroke-linejoin="round" opacity=".5"/>
+<path d="M306 170 L290 250 L286 452" fill="none" stroke="#041c24" stroke-width="2" stroke-linejoin="round" opacity=".5"/>
+<path d="M200 318 L240 340 L256 380" fill="none" stroke="#041c24" stroke-width="2" stroke-linejoin="round" opacity=".4"/>
+
+<!-- Блики на гранях -->
+<path d="M256 16 L306 170 L256 318 Z" fill="#ffffff" opacity=".08"/>
+<path d="M256 16 L206 170 L232 170 Z" fill="#ffffff" opacity=".12"/>
+<path d="M206 170 L306 170 L312 318 L200 318 Z" fill="#ffffff" opacity=".05"/>
+<path d="M200 318 L312 318 L286 452 L226 452 Z" fill="#c0d8da" opacity=".05"/>
+<path d="M256 318 L286 452 L256 492 Z" fill="#71b1b8" opacity=".1"/>
+<path d="M306 170 L318 173 L322 320 L312 318 Z" fill="url(#ccViolet)" opacity=".25"/>
+
+<!-- Контуры кристалла -->
+<g fill="none" stroke="#a7c9cc" stroke-opacity=".2" stroke-width="1.6" stroke-linejoin="round">
+<path d="M256 16 L206 170 L200 318 L226 452 L256 492"/>
+<path d="M256 16 L306 170 L312 318 L286 452 L256 492"/>
+<path d="M166 160 L206 170"/>
+<path d="M306 170 L345 160"/>
+<path d="M132 318 L200 318"/>
+<path d="M312 318 L380 318"/>
+<path d="M186 452 L326 452"/>
+</g>
+<path d="M256 16 L345 160 L372 180 L380 318 L340 400 L326 452 L280 470 L256 492 L230 470 L186 452 L160 400 L132 318 L140 180 L166 160 Z" fill="none" stroke="#0a4750" stroke-opacity=".65" stroke-width="5" stroke-linejoin="round"/>
+<path d="M256 16 L345 160 L372 180 L380 318 L340 400 L326 452 L280 470 L256 492 L230 470 L186 452 L160 400 L132 318 L140 180 L166 160 Z" fill="none" stroke="url(#ccRim)" stroke-width="2.6" stroke-linejoin="round"/>
+
+<g fill="#ffffff">
+<path d="M256 18 L263.3 36.7 L282 44 L263.3 51.3 L256 70 L248.7 51.3 L230 44 L248.7 36.7 Z" opacity=".5"/>
+<path d="M196 220 L200.5 231.5 L212 236 L200.5 240.5 L196 252 L191.5 240.5 L180 236 L191.5 231.5 Z" opacity=".4"/>
+</g>
+</g>
+
+<!-- Летающие камешки -->
+<g stroke="#1a1724" stroke-width="2.5" stroke-linejoin="round">
+<g fill="url(#frag)">
+<g transform="translate(120,160) rotate(-25)">
+<polygon points="0,0 22,-7 28,14 7,20"/><polygon points="0,0 22,-7 13,5" fill="#c3bbd0" opacity=".7"/>
+</g>
+<g transform="translate(390,180) rotate(35)">
+<polygon points="0,0 20,-9 26,12 5,18"/><polygon points="0,0 20,-9 11,4" fill="#c3bbd0" opacity=".6"/>
+</g>
+<g transform="translate(100,260) rotate(-65)">
+<polygon points="0,0 16,-5 20,12 4,16"/><polygon points="0,0 16,-5 9,4" fill="#c3bbd0" opacity=".6"/>
+</g>
+<g transform="translate(420,270) rotate(60)">
+<polygon points="0,0 18,-7 24,12 4,16"/><polygon points="0,0 18,-7 9,5" fill="#c3bbd0" opacity=".55"/>
+</g>
+<g transform="translate(160,90) rotate(15)">
+<polygon points="0,0 14,-5 18,9 2,12"/><polygon points="0,0 14,-5 7,4" fill="#c3bbd0" opacity=".6"/>
+</g>
+<g transform="translate(350,90) rotate(-20)">
+<polygon points="0,0 16,-6 20,10 4,14"/><polygon points="0,0 16,-6 8,4" fill="#c3bbd0" opacity=".55"/>
+</g>
+<g transform="translate(130,360) rotate(-40)">
+<polygon points="0,0 12,-4 15,8 3,11"/>
+</g>
+<g transform="translate(400,360) rotate(45)">
+<polygon points="0,0 13,-5 16,9 3,12"/>
+</g>
+<g transform="translate(80,180) rotate(10)">
+<polygon points="0,0 10,-3 13,7 2,9"/>
+</g>
+<g transform="translate(440,200) rotate(-15)">
+<polygon points="0,0 11,-4 14,8 3,10"/>
+</g>
+</g>
+</g>
+
+<!-- 3 СЛОЙ: Передняя часть каменной оболочки -->
+<g stroke="#1a1724" stroke-width="3" stroke-linejoin="round">
+<polygon points="110,340 402,340 370,440 300,490 256,505 212,490 142,440" fill="url(#g2)"/>
+
+<polygon points="110,340 170,320 240,340 256,380 170,380" fill="#3a3446"/>
+<polygon points="402,340 340,320 280,340 256,380 340,380" fill="#463f52"/>
+<polygon points="240,340 280,340 256,380" fill="#57506a"/>
+
+<polygon points="170,380 220,390 240,440 256,505 212,490 142,440" fill="#2e2938"/>
+<polygon points="220,390 256,380 280,410 260,470 240,440" fill="#4a4356"/>
+<polygon points="256,380 300,390 320,430 300,490 256,505 260,470 280,410" fill="#262133"/>
+<polygon points="340,380 360,400 370,440 300,490 320,430 300,390" fill="#1d1a26"/>
+<polygon points="142,440 180,420 212,490" fill="#3a3446"/>
+<polygon points="360,400 340,380 300,390 320,430" fill="#57506a"/>
+
+<polygon points="110,340 130,310 145,340 165,315 180,340 200,310 220,340 240,315 260,340 280,315 300,340 320,310 340,340 360,315 380,340 402,340 370,380 110,380" fill="#4a4356"/>
+<polygon points="110,340 130,310 145,340 165,315 180,340 200,310 220,340" fill="#6f6780"/>
+<polygon points="220,340 240,315 260,340 280,315 300,340" fill="#57506a"/>
+<polygon points="300,340 320,310 340,340 360,315 380,340" fill="#6f6780"/>
+
+<path d="M180 340 L170 380 L142 440" fill="none" stroke="#12101a" stroke-width="3" stroke-linecap="round"/>
+<path d="M340 340 L340 380 L370 440" fill="none" stroke="#12101a" stroke-width="3" stroke-linecap="round"/>
+<path d="M260 340 L256 380 L256 505" fill="none" stroke="#12101a" stroke-width="3" stroke-linecap="round"/>
+<path d="M170 380 L220 390 L240 440" fill="none" stroke="#12101a" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M340 380 L300 390 L320 430" fill="none" stroke="#12101a" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M220 390 L260 470" fill="none" stroke="#12101a" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M300 390 L260 470" fill="none" stroke="#12101a" stroke-width="2" stroke-linecap="round"/>
+</g>
+
+</svg>
