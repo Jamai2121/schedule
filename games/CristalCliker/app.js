@@ -149,6 +149,8 @@ window.addEventListener('scores-ready', () => {
   /* ---------- DOM ---------- */
   const stage = $('stage'), crystal = $('crystal'), crystalArt = $('crystalArt'), glow = $('glow');
   const crystalZone = $('crystalZone');
+  const shopToggle = $('shopToggle');
+  const shop = document.querySelector('.shop');
   const tiles = $('tiles'), toasts = $('toasts'), effects = $('effects'), hint = $('hint');
   const stBank = $('stBank'), stLife = $('stLife'), stBest = $('stBest'), stSps = $('stSps'),
         stClick = $('stClick'), stClicks = $('stClicks');
@@ -412,9 +414,9 @@ window.addEventListener('scores-ready', () => {
     FX.pop(x, y, (crit ? 'КРИТ +' : '+') + fmt(got), crit);
     if (crit) {
       FX.ring(x, y, '255,214,102');
-      stage.classList.remove('quake');
-      void stage.offsetWidth;
-      stage.classList.add('quake');
+      crystal.classList.remove('quake');
+      void crystal.offsetWidth;
+      crystal.classList.add('quake');
     }
     cScale = crit ? 0.88 : 0.94;
     if (manual) Sound.click(S.combo, crit);
