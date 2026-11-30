@@ -148,6 +148,7 @@ window.addEventListener('scores-ready', () => {
 
   /* ---------- DOM ---------- */
   const stage = $('stage'), crystal = $('crystal'), crystalArt = $('crystalArt'), glow = $('glow');
+  const crystalZone = $('crystalZone');
   const tiles = $('tiles'), toasts = $('toasts'), effects = $('effects'), hint = $('hint');
   const stBank = $('stBank'), stLife = $('stLife'), stBest = $('stBest'), stSps = $('stSps'),
         stClick = $('stClick'), stClicks = $('stClicks');
@@ -369,6 +370,34 @@ window.addEventListener('scores-ready', () => {
     cX = r.left + r.width / 2; cY = r.top + r.height / 2;
   }
 
+  /* ---------- стадии кристалла по Огранке ---------- */
+  let crystalStage = 0;
+  function facetStage() {
+    const l = S.lv.facet;
+    if (l < 5) return 1;
+    if (l < 10) return 2;
+    if (l < 20) return 3;
+    if (l < 50) return 4;
+    if (l < 70) return 5;
+    if (l < 100) return 6;
+    return 7;
+  }
+  function applyCrystalStage() {
+    const st = facetStage();
+    if (st === crystalStage) return;
+    const up = crystalStage !== 0 && st > crystalStage;
+    crystalStage = st;
+    crystalArt.src = 'assets/crystal-' + st + '.' + ART_EXT;
+    for (let i = 1; i <= 7; i++) crystalZone.classList.remove('stg-' + i);
+    crystalZone.classList.add('stg-' + st);
+    if (up) {
+      FX.ring(cX, cY, '127,249,255');
+      FX.burst(cX, cY, 26, true, false);
+      Sound.fresh();
+      toast('💎 Огранка ' + S.lv.facet + ': кристалл преображается');
+    }
+  }
+
   function doClick(manual, px, py) {
     const crit = manual && Math.random() < D.critChance;
     const got = gain((manual ? clickValue() : autoClickValue()) * (crit ? CRIT : 1));
@@ -550,6 +579,7 @@ window.addEventListener('scores-ready', () => {
     setText(stClicks, fmtFull(S.clicks));
     stage.classList.toggle('boosted', S.staffT > 0);
     stage.classList.toggle('frenzy', S.frenzyT > 0);
+    applyCrystalStage();
 
     const cm = D.comboMax;
     comboFill.style.width = (cm > 1 ? clamp((S.combo - 1) / (cm - 1) * 100, 0, 100) : 0) + '%';
@@ -950,9 +980,8 @@ function writeBest() {
 
   /* ---------- старт ---------- */
   function init() {
-    // TODO: заменить заглушку assets/crystal.svg своим кристаллом (512x512, PNG с прозрачностью или SVG)
-    crystalArt.src = 'assets/crystal.' + ART_EXT;
     crystalArt.addEventListener('error', function () { crystalArt.style.display = 'none'; });
+    applyCrystalStage();
     loadTheme();
     buildTiles();
     buildEffects();
