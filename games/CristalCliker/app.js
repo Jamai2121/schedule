@@ -159,11 +159,13 @@ window.addEventListener('scores-ready', () => {
   const modalVeil = $('modalVeil'), modalTitle = $('modalTitle'), modalBody = $('modalBody'), modalActions = $('modalActions');
   const pauseOverlay = $('pauseOverlay'), saveState = $('saveState');
 
-  /* ---------- звук (Web Audio, только после жеста пользователя) ---------- */
+  /* ---------- звук: кристаллы + мистический эмбиент ---------- */
   let gestured = false;
   const Sound = (function () {
-    let ctx = null, master = null, noiseBuf = null;
+    let ctx = null, master = null, send = null, noiseBuf = null;
+    let amb = null, ambTimer = 0;
     const last = {};
+
     function ready() {
       if (!gestured || !S.sound) return null;
       if (!ctx) {
@@ -173,6 +175,17 @@ window.addEventListener('scores-ready', () => {
         master = ctx.createGain();
         master.gain.value = 0.5;
         master.connect(ctx.destination);
+        // «каменный зал»: пара дилеев с обратной связью вместо тяжёлого реверба
+        send = ctx.createGain(); send.gain.value = 1;
+        const d1 = ctx.createDelay(0.5); d1.delayTime.value = 0.115;
+        const d2 = ctx.createDelay(0.5); d2.delayTime.value = 0.187;
+        const fb = ctx.createGain(); fb.gain.value = 0.34;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800;
+        const wet = ctx.createGain(); wet.gain.value = 0.5;
+        send.connect(d1); send.connect(d2);
+        d1.connect(lp); d2.connect(lp);
+        lp.connect(fb); fb.connect(d1);
+        lp.connect(wet); wet.connect(master);
       }
       if (ctx.state === 'suspended') { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
       return ctx;
@@ -182,54 +195,143 @@ window.addEventListener('scores-ready', () => {
       if (last[k] && now - last[k] < ms) return false;
       last[k] = now; return true;
     }
-    function tone(f, dur, type, vol, f2, delay) {
+    function noiseSrc(c) {
+      if (!noiseBuf) {
+        noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 2), c.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const s = c.createBufferSource(); s.buffer = noiseBuf; return s;
+    }
+    // удар по стеклу: негармонические партиалы + короткий «тик»
+    function bell(f, dur, vol, wet, delay, bright) {
+      const c = ready(); if (!c) return;
+      const t0 = c.currentTime + (delay || 0);
+      const bus = c.createGain(); bus.gain.value = 1;
+      bus.connect(master);
+      if (wet) { const s = c.createGain(); s.gain.value = wet; bus.connect(s); s.connect(send); }
+      const ratios = bright ? [1, 2.02, 2.78, 4.12, 5.43] : [1, 2.02, 2.78, 4.12];
+      const gains = bright ? [1, .55, .34, .18, .09] : [1, .45, .24, .1];
+      for (let i = 0; i < ratios.length; i++) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * ratios[i], t0);
+        o.detune.setValueAtTime(Math.random() * 14 - 7, t0);
+        const life = Math.max(0.05, dur * (1 - i * 0.16));
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * gains[i]), t0 + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + life);
+        o.connect(g); g.connect(bus);
+        o.start(t0); o.stop(t0 + dur + 0.05);
+      }
+      const n = noiseSrc(c), hp = c.createBiquadFilter(), ng = c.createGain();
+      hp.type = 'highpass'; hp.frequency.value = 3800;
+      ng.gain.setValueAtTime(Math.max(0.0002, vol * 0.5), t0);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03);
+      n.connect(hp); hp.connect(ng); ng.connect(bus);
+      n.start(t0); n.stop(t0 + 0.05);
+    }
+    function sweep(f1, f2, dur, vol, type, wet, delay) {
       const c = ready(); if (!c) return;
       const t0 = c.currentTime + (delay || 0);
       const o = c.createOscillator(), g = c.createGain();
       o.type = type || 'sine';
-      o.frequency.setValueAtTime(Math.max(20, f), t0);
-      if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
+      o.frequency.setValueAtTime(Math.max(20, f1), t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g); g.connect(master);
+      if (wet) { const s = c.createGain(); s.gain.value = wet; g.connect(s); s.connect(send); }
       o.start(t0); o.stop(t0 + dur + 0.03);
     }
-    function noise(dur, vol, freq, delay) {
+    function hiss(dur, vol, freq, q, type, delay) {
       const c = ready(); if (!c) return;
-      if (!noiseBuf) {
-        noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.6), c.sampleRate);
-        const d = noiseBuf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      }
       const t0 = c.currentTime + (delay || 0);
-      const src = c.createBufferSource(); src.buffer = noiseBuf;
-      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 1.2;
-      const g = c.createGain();
+      const n = noiseSrc(c), bp = c.createBiquadFilter(), g = c.createGain();
+      bp.type = type || 'bandpass'; bp.frequency.value = freq; bp.Q.value = q || 1;
       g.gain.setValueAtTime(Math.max(0.0002, vol), t0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      src.connect(bp); bp.connect(g); g.connect(master);
-      src.start(t0); src.stop(t0 + dur + 0.02);
+      n.connect(bp); bp.connect(g); g.connect(master);
+      n.start(t0); n.stop(t0 + dur + 0.02);
     }
+    // фоновый гул: минорный аккорд + ветер + редкие капли-колокольчики
+    function ambient(on) {
+      if (on) {
+        const c = ready(); if (!c) return;
+        if (!amb) {
+          const g = c.createGain(); g.gain.value = 0.0001;
+          const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620; lp.Q.value = 3;
+          lp.connect(g); g.connect(master);
+          const s = c.createGain(); s.gain.value = 0.5; g.connect(s); s.connect(send);
+          const nodes = [];
+          [110, 164.81, 220, 329.63].forEach(function (f, i) {
+            const o = c.createOscillator(), og = c.createGain();
+            o.type = i % 2 ? 'triangle' : 'sine';
+            o.frequency.value = f;
+            o.detune.value = (i - 1.5) * 6;
+            og.gain.value = [0.5, 0.28, 0.2, 0.1][i];
+            o.connect(og); og.connect(lp); o.start();
+            nodes.push(o);
+          });
+          const lfo = c.createOscillator(), lg = c.createGain();
+          lfo.frequency.value = 0.045; lg.gain.value = 240;
+          lfo.connect(lg); lg.connect(lp.frequency); lfo.start(); nodes.push(lfo);
+          const wn = noiseSrc(c); wn.loop = true;
+          const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 0.8;
+          const wg = c.createGain(); wg.gain.value = 0.05;
+          wn.connect(wf); wf.connect(wg); wg.connect(g); wn.start(); nodes.push(wn);
+          const wl = c.createOscillator(), wlg = c.createGain();
+          wl.frequency.value = 0.07; wlg.gain.value = 0.03;
+          wl.connect(wlg); wlg.connect(wg.gain); wl.start(); nodes.push(wl);
+          amb = { g: g, nodes: nodes };
+          scheduleDrip();
+        }
+        amb.g.gain.cancelScheduledValues(c.currentTime);
+        amb.g.gain.setValueAtTime(Math.max(0.0001, amb.g.gain.value), c.currentTime);
+        amb.g.gain.exponentialRampToValueAtTime(0.075, c.currentTime + 2.5);
+      } else if (amb && ctx) {
+        amb.g.gain.cancelScheduledValues(ctx.currentTime);
+        amb.g.gain.setValueAtTime(Math.max(0.0001, amb.g.gain.value), ctx.currentTime);
+        amb.g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      }
+    }
+    function scheduleDrip() {
+      clearTimeout(ambTimer);
+      ambTimer = setTimeout(function () {
+        if (gestured && S.sound && !S.paused && amb) {
+          const scale = [523.25, 587.33, 698.46, 783.99, 1046.5];
+          bell(scale[Math.floor(Math.random() * scale.length)], 2.4, 0.035, 0.9, 0, true);
+        }
+        scheduleDrip();
+      }, 7000 + Math.random() * 9000);
+    }
+
     return {
       unlock: function () { ready(); },
+      ambient: ambient,
       click: function (combo, crit) {
-        if (!gate('click', 28)) return;
-        const f = 520 + Math.min(700, (combo - 1) * 190) + Math.random() * 40;
-        tone(f, 0.09, 'triangle', 0.16, f * 1.7);
-        if (crit) tone(1250, 0.20, 'sine', 0.13, 1900, 0.02);
+        if (!gate('click', 26)) return;
+        const base = 880 * Math.pow(2, Math.min(1.2, (combo - 1) * 0.16));
+        const f = base * (0.98 + Math.random() * 0.05);
+        bell(f, crit ? 0.9 : 0.42, crit ? 0.16 : 0.1, crit ? 0.7 : 0.35, 0, true);
+        if (crit) {
+          bell(f * 1.5, 1.1, 0.1, 0.8, 0.03, true);
+          bell(f * 2, 0.8, 0.06, 0.9, 0.06, true);
+          hiss(0.35, 0.03, 6500, 0.9, 'highpass', 0.01);
+        }
       },
-      mage: function () { if (!gate('mage', 170)) return; tone(900 + Math.random() * 140, 0.05, 'sine', 0.04, 1350); },
-      upgrade: function () { tone(660, 0.07, 'square', 0.07, 880); tone(990, 0.10, 'sine', 0.06, 1200, 0.06); },
-      fresh: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.17, 'triangle', 0.08, f * 1.01, i * 0.07); }); },
-      deny: function () { if (!gate('deny', 120)) return; tone(150, 0.12, 'sawtooth', 0.05, 90); },
-      boost: function () { tone(300, 0.35, 'sawtooth', 0.06, 1200); noise(0.3, 0.04, 1400); },
-      warp: function () { tone(180, 0.5, 'sine', 0.08, 950); noise(0.45, 0.05, 900); },
-      golden: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.2, 'sine', 0.08, f, i * 0.06); }); },
-      spawn: function () { tone(1568, 0.25, 'sine', 0.05, 2093); },
-      pop: function () { noise(0.2, 0.08, 420); tone(240, 0.2, 'square', 0.06, 80); },
-      geyser: function () { noise(0.5, 0.06, 620); tone(120, 0.5, 'sine', 0.05, 640); },
-      unlockTile: function () { tone(880, 0.12, 'sine', 0.05, 1320); }
+      mage: function () { if (!gate('mage', 190)) return; bell(1320 * (0.97 + Math.random() * 0.08), 0.3, 0.028, 0.5, 0, false); },
+      upgrade: function () { bell(784, 0.35, 0.075, 0.45); bell(1175, 0.45, 0.06, 0.6, 0.07, true); },
+      fresh: function () { [523.25, 698.46, 880, 1046.5, 1396.9].forEach(function (f, i) { bell(f, 0.9, 0.07, 0.75, i * 0.075, true); }); },
+      deny: function () { if (!gate('deny', 130)) return; sweep(180, 70, 0.16, 0.05, 'sine', 0); hiss(0.1, 0.03, 300, 1, 'lowpass'); },
+      boost: function () { sweep(320, 1500, 0.4, 0.05, 'triangle', 0.6); hiss(0.4, 0.035, 2600, 0.8); bell(1046.5, 0.7, 0.05, 0.8, 0.12, true); },
+      warp: function () { sweep(140, 900, 0.6, 0.06, 'sine', 0.7); hiss(0.6, 0.04, 900, 0.7); bell(392, 1.2, 0.05, 0.9, 0.1, false); },
+      golden: function () { [783.99, 987.77, 1174.7, 1567.98, 2093].forEach(function (f, i) { bell(f, 0.8, 0.07, 0.85, i * 0.055, true); }); },
+      spawn: function () { bell(2093, 0.7, 0.045, 0.9, 0, true); bell(2637, 0.5, 0.025, 0.9, 0.09, true); },
+      pop: function () { hiss(0.22, 0.06, 500, 0.9); sweep(300, 90, 0.22, 0.05, 'sine', 0.2); bell(659.25, 0.6, 0.05, 0.7, 0.05, true); },
+      geyser: function () { hiss(0.55, 0.05, 1200, 0.6); sweep(110, 620, 0.5, 0.05, 'sine', 0.6); bell(523.25, 1.0, 0.06, 0.85, 0.06, true); bell(1046.5, 0.8, 0.04, 0.9, 0.14, true); },
+      unlockTile: function () { bell(1318.5, 0.4, 0.04, 0.7, 0, true); bell(1760, 0.35, 0.028, 0.8, 0.08, true); }
     };
   })();
 
@@ -842,6 +944,7 @@ function writeBest() {
   function toggleSound() {
     S.sound = !S.sound;
     updateSoundBtn();
+    Sound.ambient(S.sound && !S.paused);
     if (S.sound) { Sound.unlock(); Sound.upgrade(); }
     save();
   }
@@ -851,11 +954,12 @@ function writeBest() {
     pauseOverlay.classList.toggle('hidden', !v);
     document.body.classList.toggle('paused', v);
     setText($('btnPause'), v ? '▶' : '⏸');
+    Sound.ambient(!v);
     if (v) save(); else S.lastSeen = Date.now();
   }
 
   /* ---------- события ---------- */
-  function markGesture() { gestured = true; Sound.unlock(); }
+  function markGesture() { gestured = true; Sound.unlock(); Sound.ambient(!S.paused); }
   function bindEvents() {
     document.addEventListener('pointerdown', markGesture, true);
     document.addEventListener('keydown', markGesture, true);
@@ -901,8 +1005,9 @@ function writeBest() {
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, { passive: true });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { save(); pushHistory(); }
+      if (document.hidden) { save(); pushHistory(); Sound.ambient(false); }
       else {
+        Sound.ambient(!S.paused);
         const away = (Date.now() - S.lastSeen) / 1000;
         if (!S.paused) offlineGain(away, true);
         S.lastSeen = Date.now(); lastFrame = performance.now();
