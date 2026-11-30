@@ -1082,6 +1082,24 @@ function writeBest() {
     FX.update(dt); FX.draw();
     uiAcc += dt; if (uiAcc >= 0.1) { uiAcc = 0; refreshUI(); }
     measAcc += dt; if (measAcc >= 0.5) { measAcc = 0; measure(); }
+        // Мобильная панель улучшений: делегирование, не зависит от порядка кнопки и скрипта
+    document.addEventListener('click', function (e) {
+      const panel = document.querySelector('.shop');
+      if (!panel) return;
+      const btn = e.target && e.target.closest ? e.target.closest('#shopToggle') : null;
+      if (btn) {
+        e.stopPropagation();
+        const open = !panel.classList.contains('open');
+        panel.classList.toggle('open', open);
+        btn.textContent = open ? 'Закрыть' : 'Улучшения';
+        return;
+      }
+      if (panel.classList.contains('open') && !panel.contains(e.target)) {
+        panel.classList.remove('open');
+        const t = document.getElementById('shopToggle');
+        if (t) t.textContent = 'Улучшения';
+      }
+    });
     requestAnimationFrame(frame);
   }
 
