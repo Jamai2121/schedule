@@ -1,6 +1,6 @@
 /* ============================================================
-   CristalCliker — кликер-идлер для раздела games/ (АМ-261)
-   Чистый JS, без зависимостей. Всё состояние — в localStorage.
+CristalCliker — кликер-идлер для раздела games/ (АМ-261)
+Чистый JS, без зависимостей. Всё состояние — в localStorage.
    ============================================================ */
 'use strict';
 
@@ -57,39 +57,39 @@ window.addEventListener('scores-ready', () => {
       info: function (l) { return l === 0
         ? 'Каждые 30 кликов разгоняет магов на 8 с, потом откат 30 с. Нечётный ур. — +0,5x к разгону, чётный — −1,5 с отката.'
         : 'Разгон x' + (2 + 0.5 * Math.ceil(l / 2)).toFixed(1) + ' на 8 с, откат ' + Math.max(5, 30 - 1.5 * Math.floor(l / 2)).toFixed(1) + ' с. Дальше: ' + (l % 2 === 0 ? '+0,5x к разгону' : '−1,5 с отката') + '.'; } },
-    { id: 'cluster', name: 'Друза', tag: 'пассив', base: 2500, growth: 1.15, max: 9999, unlock: 1800,
+    { id: 'cluster', name: 'Друза', tag: 'пассив', base: 8000, growth: 1.16, max: 9999, unlock: 5000,
       info: function (l) { return '+25 искр/с за уровень, не зависит от кликов. Сейчас база: ' + fmt(25 * l) + '/с.'; } },
-    { id: 'pulse', name: 'Пульс', tag: 'комбо', base: 6000, growth: 1.28, max: 25, unlock: 4000,
+    { id: 'pulse', name: 'Пульс', tag: 'комбо', base: 20000, growth: 1.31, max: 25, unlock: 12000,
       info: function (l) { return 'Быстрые клики копят комбо до x' + (1 + 0.12 * l).toFixed(2) + '. Пауза 1,2 с — комбо тает.'; } },
-    { id: 'resonance', name: 'Резонанс', tag: 'множитель', base: 15000, growth: 1.28, max: 50, unlock: 10000,
+    { id: 'resonance', name: 'Резонанс', tag: 'множитель', base: 50000, growth: 1.31, max: 50, unlock: 30000,
       info: function (l) { return '+15% ко всей добыче за уровень. Сейчас: x' + (1 + 0.15 * l).toFixed(2) + '.'; } },
-    { id: 'crack', name: 'Трещина', tag: 'крит', base: 40000, growth: 1.28, max: 25, unlock: 25000,
-      info: function (l) { return 'Шанс крита x7 для твоих кликов и голема: ' + Math.min(50, 2 * l) + '%.'; } },
-    { id: 'chamber', name: 'Эхо-камера', tag: 'офлайн', base: 100000, growth: 1.30, max: 20, unlock: 60000,
+    { id: 'crack', name: 'Трещина', tag: 'крит', base: 130000, growth: 1.31, max: 25, unlock: 80000,
+      info: function (l) { return 'Шанс крита x7 для твоих кликов: ' + Math.min(50, 2 * l) + '%.'; } },
+    { id: 'chamber', name: 'Эхо-камера', tag: 'офлайн', base: 320000, growth: 1.33, max: 20, unlock: 200000,
       info: function (l) { return 'Пока игра закрыта: ' + Math.round((0.10 + 0.045 * l) * 100) + '% добычи, лимит ' + (1 + l) + ' ч.'; } },
-    { id: 'mantra', name: 'Мантра', tag: 'скорость', base: 250000, growth: 1.25, max: 50, unlock: 150000,
+    { id: 'mantra', name: 'Мантра', tag: 'скорость', base: 800000, growth: 1.28, max: 50, unlock: 500000,
       info: function (l) { return '+12% к скорости кликов магов за уровень. Сейчас: x' + (1 + 0.12 * l).toFixed(2) + '.'; } },
-    { id: 'luck', name: 'Искра удачи', tag: 'событие', base: 1000000, growth: 1.32, max: 20, unlock: 600000,
+    { id: 'luck', name: 'Искра удачи', tag: 'событие', base: 3200000, growth: 1.35, max: 20, unlock: 2000000,
       info: function (l) { return 'Золотая искра каждые ~' + Math.max(25, 120 - 5 * l) + ' с: x7 добыча, клад искр или x3 надолго. Щедрость x' + (1 + 0.2 * l).toFixed(1) + '.'; } },
-    { id: 'echo', name: 'Эхо кристалла', tag: 'клик', base: 3000000, growth: 1.30, max: 25, unlock: 2000000,
-      info: function (l) { return 'Клик добавляет +' + (1.5 * l).toFixed(1) + '% от текущей добычи в секунду.'; } },
-    { id: 'guild', name: 'Гильдия', tag: 'скидка', base: 8000000, growth: 1.35, max: 25, unlock: 5000000,
+    { id: 'echo', name: 'Эхо кристалла', tag: 'клик', base: 10000000, growth: 1.33, max: 25, unlock: 6000000,
+      info: function (l) { return 'Клик добавляет +' + (0.8 * l).toFixed(1) + '% от текущей добычи в секунду.'; } },
+    { id: 'guild', name: 'Гильдия', tag: 'скидка', base: 26000000, growth: 1.38, max: 25, unlock: 16000000,
       info: function (l) { return '−2% к цене всех улучшений за уровень. Сейчас цены x' + Math.pow(0.98, l).toFixed(2) + '.'; } },
-    { id: 'vault', name: 'Копилка', tag: 'процент', base: 25000000, growth: 1.32, max: 20, unlock: 15000000,
+    { id: 'vault', name: 'Копилка', tag: 'процент', base: 80000000, growth: 1.35, max: 20, unlock: 50000000,
       info: function (l) { return 'Каждые 30 с: +' + (0.2 * l).toFixed(1) + '% от банка, но не больше 2 минут добычи.'; } },
-    { id: 'golem', name: 'Голем', tag: 'автоклик', base: 80000000, growth: 1.30, max: 25, unlock: 50000000,
-      info: function (l) { return (0.2 * l).toFixed(1) + ' автоклика/с. Клики как твои: крит, Эхо, заряд посоха.'; } },
-    { id: 'synergy', name: 'Созвездие', tag: 'синергия', base: 300000000, growth: 1.40, max: 20, unlock: 200000000,
-      info: function (l) { return '+0,3% ко всей добыче за каждый уровень других улучшений (в зачёте до 300). Сейчас: x' + (1 + 0.003 * l * Math.min(300, totalLevels() - l)).toFixed(2) + '.'; } },
-    { id: 'chrono', name: 'Хронокристалл', tag: 'активное', base: 1000000000, growth: 1.35, max: 20, unlock: 600000000,
+    { id: 'golem', name: 'Голем', tag: 'автоклик', base: 260000000, growth: 1.33, max: 20, unlock: 160000000,
+      info: function (l) { return (0.12 * l).toFixed(2) + ' автоклика/с. Без крита и комбо, но с Эхом и зарядом посоха.'; } },
+    { id: 'synergy', name: 'Созвездие', tag: 'синергия', base: 1000000000, growth: 1.43, max: 20, unlock: 600000000,
+      info: function (l) { return '+0,2% ко всей добыче за каждый уровень других улучшений (в зачёте до 250). Сейчас: x' + (1 + 0.002 * l * Math.min(250, totalLevels() - l)).toFixed(2) + '.'; } },
+    { id: 'chrono', name: 'Хронокристалл', tag: 'активное', base: 3200000000, growth: 1.38, max: 20, unlock: 2000000000,
       info: function (l) { return 'Кнопка «Ускорить»: x' + (3 + 0.25 * l).toFixed(2) + ' ко всей добыче на 15 с, откат ' + Math.max(90, 300 - 12 * l) + ' с.'; } },
-    { id: 'devourer', name: 'Пожиратель', tag: 'риск', base: 3000000000, growth: 1.35, max: 15, unlock: 2000000000,
+    { id: 'devourer', name: 'Пожиратель', tag: 'риск', base: 10000000000, growth: 1.38, max: 15, unlock: 6000000000,
       info: function (l) { return 'Слизень съедает 10% добычи и копит. Клик по нему вернёт x' + (1.5 + 0.15 * l).toFixed(2) + '. Вместимость: ' + 60 * (1 + l) + ' с добычи.'; } },
-    { id: 'clarity', name: 'Ясность', tag: 'крит', base: 10000000000, growth: 1.30, max: 20, unlock: 6000000000,
+    { id: 'clarity', name: 'Ясность', tag: 'крит', base: 32000000000, growth: 1.33, max: 20, unlock: 20000000000,
       info: function (l) { return 'Маги тоже критуют x7. Шанс: ' + Math.min(20, l) + '%.'; } },
-    { id: 'geyser', name: 'Гейзер', tag: 'залп', base: 30000000000, growth: 1.35, max: 15, unlock: 20000000000,
+    { id: 'geyser', name: 'Гейзер', tag: 'залп', base: 100000000000, growth: 1.38, max: 15, unlock: 60000000000,
       info: function (l) { return 'Каждые ' + Math.max(25, 60 - 2 * l) + ' с выброс: ' + (8 + 2 * l) + ' секунд добычи сразу.'; } },
-    { id: 'heart', name: 'Сердце кристалла', tag: 'финал', base: 100000000000, growth: 2.0, max: 10, unlock: 60000000000,
+    { id: 'heart', name: 'Сердце кристалла', tag: 'финал', base: 320000000000, growth: 2.0, max: 10, unlock: 200000000000,
       info: function (l) { return 'x2 ко всей добыче за уровень. Сейчас: x' + fmt(Math.pow(2, l)) + '.'; } }
   ];
   const UMAP = {};
@@ -312,8 +312,8 @@ window.addEventListener('scores-ready', () => {
   /* ---------- производные величины ---------- */
   function recalc() {
     const L = function (id) { return S.lv[id] || 0; };
-    const other = Math.min(300, totalLevels() - L('synergy'));
-    const global = (1 + 0.15 * L('resonance')) * (1 + 0.003 * L('synergy') * other) * Math.pow(2, L('heart'));
+    const other = Math.min(250, totalLevels() - L('synergy'));
+    const global = (1 + 0.15 * L('resonance')) * (1 + 0.002 * L('synergy') * other) * Math.pow(2, L('heart'));
     D = {
       global: global,
       clickBase: 1 + L('facet'),
@@ -321,8 +321,8 @@ window.addEventListener('scores-ready', () => {
       mageCrit: Math.min(0.2, 0.01 * L('clarity')),
       clusterSps: 25 * L('cluster') * global,
       critChance: Math.min(0.5, 0.02 * L('crack')),
-      echoPct: 0.015 * L('echo'),
-      golemRate: 0.2 * L('golem'),
+      echoPct: 0.008 * L('echo'),
+      golemRate: 0.12 * L('golem'),
       costMult: Math.pow(0.98, L('guild')),
       comboMax: 1 + 0.12 * L('pulse'),
       comboGain: 0.02 + 0.008 * L('pulse'),
@@ -347,6 +347,7 @@ window.addEventListener('scores-ready', () => {
   function mageSps() { return D.mageRate * staffMult() * D.mageClick * (1 + D.mageCrit * (CRIT - 1)); }
   function sps() { return (mageSps() + D.clusterSps) * tempMult(); }
   function clickValue() { return (D.clickBase * D.global * S.combo + D.echoPct * sps()) * tempMult(); }
+  function autoClickValue() { return (D.clickBase * D.global + D.echoPct * sps()) * tempMult(); }
 
   /* ---------- добыча ---------- */
   function gain(v) {
@@ -369,8 +370,8 @@ window.addEventListener('scores-ready', () => {
   }
 
   function doClick(manual, px, py) {
-    const crit = Math.random() < D.critChance;
-    const got = gain(clickValue() * (crit ? CRIT : 1));
+    const crit = manual && Math.random() < D.critChance;
+    const got = gain((manual ? clickValue() : autoClickValue()) * (crit ? CRIT : 1));
     if (manual) {
       S.clicks++;
       if (D.comboMax > 1) { S.combo = Math.min(D.comboMax, S.combo + D.comboGain); S.comboT = 1.2; }
