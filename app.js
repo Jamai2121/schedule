@@ -500,7 +500,7 @@ function renderPair(pair, homework, isToday) {
     wb.type = 'button';
     wb.className = 'pair-online-btn';
     wb.textContent = 'Слова';
-    wb.style.cssText = 'border:none;cursor:pointer;font:inherit;';
+    wb.style.cssText = 'border:none;cursor:pointer;';
     wb.addEventListener('click', e => {
       e.stopPropagation();
       import('./words.js')
