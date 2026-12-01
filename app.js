@@ -33,7 +33,8 @@ const LOG_NAMES = {
   exam_unset: '🏆 Контрольная снята',
   info_update: '❗ Обновлена важная информация',
   books_update: '📚 Обновлены учебники',
-  att_save: '📋 Отметка посещаемости'
+  att_save: '📋 Отметка посещаемости',
+  announce: '📣 Объявление'
 };
 
 // ==== НАСТРОЙКИ ====
@@ -151,14 +152,12 @@ onAuthStateChanged(auth, user => {
       };
     }
     checkNotifications();
-    refreshInfoBadges();
   } else {
     currentUserProfile = null;
     const chip = document.getElementById('user-chip');
     if (chip) chip.remove();
     if (bellBtn) { bellBtn.remove(); bellBtn = null; }
     if (!authOverlay) authOverlay = buildAuthScreen();
-    updateInfoBadges();
   }
 });
 
@@ -350,7 +349,7 @@ async function renderSchedule(weekNumber, instant = false) {
   const container = document.getElementById('schedule');
   container.innerHTML = '';
   const todayKey = JS_DAY_TO_KEY[new Date().getDay()];
-  const isCurrentWeek = currentWeekOffset === 0 && new Date().getDay() !== 0;
+  const isCurrentWeek = currentWeekOffset === 0;
 
   // ДЗ и overrides: при instant — из кэша, иначе из Firestore с обновлением кэша
   let hw = {};
@@ -496,6 +495,20 @@ function renderPair(pair, homework, isToday) {
     onlineBtn.addEventListener('click', e => e.stopPropagation());
     subject.appendChild(onlineBtn);
   }
+  if (/иностранный язык/i.test(pair.subject || '')) {
+    const wb = document.createElement('button');
+    wb.type = 'button';
+    wb.className = 'pair-online-btn';
+    wb.textContent = 'Слова';
+    wb.style.cssText = 'border:none;cursor:pointer;font:inherit;';
+    wb.addEventListener('click', e => {
+      e.stopPropagation();
+      import('./words.js')
+        .then(m => m.openWords({ db, isAdmin, uid: currentUserProfile ? currentUserProfile.uid : '' }))
+        .catch(err => alert('Не удалось открыть тренажёр: ' + err.message));
+    });
+    subject.appendChild(wb);
+  }
   info.appendChild(subject);
   if (pair.teacher) {
     const t = document.createElement('div');
@@ -561,7 +574,7 @@ async function openPairModal(pair) {
         <button id="hw-save" class="auth-btn" style="width:100%;">${hwData ? 'Обновить ДЗ (Админ)' : 'Сохранить ДЗ'}</button>
       `;
     } else {
-      html += `<div style="font-size:12px;color:var(--muted);font-style:italic;">Изменить ДЗ может только админ.</div>`;
+      html += `<div style="font-size:12px;color:var(--muted);font-style:italic;">Редактирование доступно только автору или админу.</div>`;
     }
 
     modalBody.innerHTML = html;
@@ -1121,7 +1134,7 @@ function initSubgroupFilter() {
 })();
 
 // ==== УВЕДОМЛЕНИЯ ====
-const NOTIFY_ACTIONS = ['hw_add','hw_update','hw_delete','pair_cancel','pair_uncancel','room_change','room_reset','exam_set','exam_unset','info_update','books_update'];
+const NOTIFY_ACTIONS = ['hw_add','hw_update','hw_delete','pair_cancel','pair_uncancel','room_change','room_reset','exam_set','exam_unset','info_update','books_update','announce'];
 let bellBtn = null;
 
 const bellKey = suffix => currentUserProfile ? `bell_${suffix}_${currentUserProfile.uid}` : null;
@@ -1205,11 +1218,46 @@ async function openBellModal() {
     items.forEach(l => {
       const row = document.createElement('div');
       row.className = 'info-item';
-      row.innerHTML = `<div class="info-date">${new Date(l.timestamp).toLocaleString('ru-RU')} · ${l.userFio || '—'}</div><div class="info-text">${LOG_NAMES[l.action] || l.action}${l.details ? ': ' + l.details : ''} (нед. ${l.weekNumber})</div>`;
+      const when = document.createElement('div');
+      when.className = 'info-date';
+      when.textContent = new Date(l.timestamp).toLocaleString('ru-RU') + ' · ' + (l.userFio || '—');
+      const txt = document.createElement('div');
+      txt.className = 'info-text';
+      txt.textContent = (LOG_NAMES[l.action] || l.action)
+        + (l.details ? ': ' + l.details : '')
+        + (l.action === 'announce' ? '' : ' (нед. ' + l.weekNumber + ')');
+      row.appendChild(when); row.appendChild(txt);
       list.appendChild(row);
     });
   }
   document.body.appendChild(modal);
+  if (isAdmin()) {
+    const box = document.createElement('div');
+    const ta = document.createElement('textarea');
+    ta.className = 'admin-input';
+    ta.placeholder = 'Текст объявления для всей группы';
+    ta.style.cssText = 'width:100%;min-height:60px;resize:vertical;margin-bottom:8px;';
+    const btn = document.createElement('button');
+    btn.className = 'auth-btn';
+    btn.style.width = '100%';
+    btn.textContent = '📣 Отправить всем';
+    btn.addEventListener('click', async () => {
+      const text = ta.value.trim();
+      if (!text) return;
+      btn.disabled = true; btn.textContent = 'Отправка…';
+      try {
+        await addLog('announce', text, null);
+        modal.remove();
+        openBellModal();
+      } catch (e) {
+        btn.disabled = false; btn.textContent = '📣 Отправить всем';
+        alert('Не отправилось: ' + (e.code === 'permission-denied' ? 'нет прав' : e.message));
+      }
+    });
+    box.appendChild(ta); box.appendChild(btn);
+    box.style.marginBottom = '12px';
+    modal.querySelector('.modal-content').insertBefore(box, list);
+  }
   modal.querySelector('[data-bell-close]').addEventListener('click', () => modal.remove());
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
 }
@@ -1620,6 +1668,7 @@ function refreshInfoBadges() {
   if (typeof loadContent === 'function') loadContent().then(updateInfoBadges).catch(() => {});
   else updateInfoBadges();
 }
+onAuthStateChanged(auth, user => { if (user) refreshInfoBadges(); else updateInfoBadges(); });
 setInterval(() => { if (currentUserProfile) refreshInfoBadges(); }, 60000);
 document.addEventListener('click', e => {
   if (e.target.closest('[data-menu="info"], #info-btn')) markInfoSeen();
