@@ -533,10 +533,10 @@ function bulkPanel() {
     const rows = parse();
     if (!rows.length) { setStatus('Не распознано ни одной строки', 'err'); return; }
     const list = q('.w-rows');
-    const empty = list && list.children.length === 1 && !readCard(list.children[0]).en && !readCard(list.children[0]).ru;
-    if (empty) list.textContent = '';
-    rows.forEach(w => list.appendChild(wordCard(w, list.children.length + 1)));
-    renumber(); updateCount();
+    const current = list ? Array.from(list.children).map(readCard).filter(w => w.en || w.ru || w.tr) : [];
+    const b = block();
+    if (!b) return;
+    b.words = current.concat(rows);
     dirty = true; bulkOpen = false;
     render();
     setStatus('Добавлено слов: ' + rows.length, 'ok');
