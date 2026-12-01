@@ -480,7 +480,7 @@ function renderEdit(b, body, actions) {
   const bar = el('div', 'w-toolbar');
   bar.appendChild(el('span', 'w-count', 'Слов: ' + b.words.length));
   bar.appendChild(el('span', 'w-spacer'));
-  bar.appendChild(btn('📋 Вставить списком', () => { bulkOpen = !bulkOpen(); render(); }, 'w-mini w-ghost'));
+  bar.appendChild(btn('📋 Вставить списком', () => { bulkOpen = !bulkOpen; render(); }, 'w-mini w-ghost'));
   bar.appendChild(btn('➕ Добавить слово', () => addWordRow(), 'w-mini w-primary'));
   body.appendChild(bar);
 
@@ -517,7 +517,7 @@ function bulkPanel() {
   const p = el('p');
   p.appendChild(document.createTextNode('По одной строке на слово: '));
   p.appendChild(el('code', null, 'слово — транскрипция — перевод'));
-  p.appendChild(document.createTextNode('. Разделители: тире, точка с запятой,竖 или табуляция (вставка из Excel/Таблиц). Строка из двух частей читается как «слово — перевод».'));
+  p.appendChild(document.createTextNode('. Разделители: тире, точка с запятой, вертикальная черта | или табуляция (вставка из Excel/Таблиц). Строка из двух частей читается как «слово — перевод».'));
   box.appendChild(p);
   const ta = el('textarea', 'w-input');
   ta.placeholder = 'environment — инвайронмэнт — окружающая среда\nresearch — рисёч — исследование';
@@ -550,7 +550,7 @@ function parseBulk(text) {
   String(text || '').split(/\r?\n/).forEach(line => {
     const s = line.trim();
     if (!s) return;
-    const parts = s.split(/\t+|\s*[;|竖]\s*|\s+[—–-]\s+/).map(x => x.trim()).filter(Boolean);
+    const parts = s.split(/\t+|\s*[;|]\s*|\s+[—–-]\s+/).map(x => x.trim()).filter(Boolean);
     if (parts.length < 2) return;
     const en = parts[0];
     const tr = parts.length >= 3 ? parts[1] : '';
