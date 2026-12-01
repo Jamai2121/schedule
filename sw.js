@@ -1,9 +1,10 @@
-const CACHE_NAME = 'schedule-v2';
+const CACHE_NAME = 'schedule-v3';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './words.js',
   './manifest.json',
   './data/schedule.json',
   './data/books.json',
