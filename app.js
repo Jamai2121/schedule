@@ -1039,6 +1039,7 @@ function createMenu() {
     <button class="drawer-item" data-menu="info">❗ Важная информация</button>
     <button class="drawer-item" data-menu="books">📚 Учебники</button>
     <button class="drawer-item" data-menu="attendance">📋 Посещаемость</button>
+<button class="drawer-item" data-menu="grades">📗 Зачёты</button>
     <button class="drawer-item" data-menu="auth">🔑 Вход / Регистрация</button>
     <button class="drawer-item drawer-games" data-menu="games">🎮 Игры</button>
   `;
@@ -1061,6 +1062,18 @@ function createMenu() {
       if (kind === 'info') { await loadContent(); renderInfo(); document.getElementById('info-modal').classList.remove('hidden'); }
       if (kind === 'books') { await loadContent(); renderBooks(); document.getElementById('books-modal').classList.remove('hidden'); }
       if (kind === 'attendance') openAttendance();
+if (kind === 'grades') {
+  try {
+    const m = await import('./grades.js');
+    await m.openGrades({
+      db, isAdmin,
+      uid: currentUserProfile ? currentUserProfile.uid : '',
+      fio: currentUserProfile ? currentUserProfile.fio : '',
+      schedule: DATA.schedule,
+      variants: DATA.variants
+    });
+  } catch (e) { alert('Не удалось открыть зачёты: ' + (e.message || e)); }
+}
       if (kind === 'auth') { if (!authOverlay) authOverlay = buildAuthScreen(); }
       if (kind === 'games') window.location.href = './games/';
     });
