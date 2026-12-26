@@ -1,10 +1,11 @@
-const CACHE_NAME = 'schedule-v3';
+const CACHE_NAME = 'schedule-v4';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './words.js',
+  './grades.js',
   './manifest.json',
   './data/schedule.json',
   './data/books.json',
@@ -15,7 +16,6 @@ const ASSETS = [
   './icons/icon-512.png',
 ];
 
-// Установка — кэшируем файлы
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache =>
@@ -25,7 +25,6 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
-// Активация — удаляем старые кэши
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
@@ -35,7 +34,6 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Запросы — сеть с фоллбэком на кэш
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -44,7 +42,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     fetch(event.request)
       .then(res => {
-        if (res.ok) {
+        if (res && res.ok) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
         }
