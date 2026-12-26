@@ -15,11 +15,11 @@ const GAME_ID = 'CristalCliker'; // === имя папки игры ===
 })();
 
 function pushScoreToLeaderboard(score) {
-  if (window.GameScores && typeof window.GameScores.submit === 'function') {
-    window.GameScores.submit('cristal-clicker', score);
-  } else {
-    (window.__pendingScores = window.__pendingScores || []).push({ game: 'cristal-clicker', score });
-  }
+if (window.GameScores && typeof window.GameScores.submit === 'function') {
+window.GameScores.submit(GAME_ID, score);
+} else {
+(window.__pendingScores = window.__pendingScores || []).push({ game: GAME_ID, score });
+}
 }
 window.addEventListener('scores-ready', () => {
   (window.__pendingScores || []).forEach(p => window.GameScores.submit(p.game, p.score));
@@ -1002,8 +1002,25 @@ function writeBest() {
       refreshUI();
     });
 
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, { passive: true });
+document.addEventListener('click', function (e) {
+const panel = document.querySelector('.shop');
+if (!panel) return;
+const btn = e.target && e.target.closest ? e.target.closest('#shopToggle') : null;
+if (btn) {
+e.stopPropagation();
+const open = !panel.classList.contains('open');
+panel.classList.toggle('open', open);
+btn.textContent = open ? 'Закрыть' : 'Улучшения';
+return;
+}
+if (panel.classList.contains('open') && !panel.contains(e.target)) {
+panel.classList.remove('open');
+const t = document.getElementById('shopToggle');
+if (t) t.textContent = 'Улучшения';
+}
+});
+window.addEventListener('resize', measure);
+window.addEventListener('scroll', measure, { passive: true });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { save(); pushHistory(); Sound.ambient(false); }
       else {
@@ -1081,26 +1098,8 @@ function writeBest() {
     glow.style.opacity = String(clamp(0.45 + (S.combo - 1) * 0.25 + (S.staffT > 0 ? 0.3 : 0) + (S.frenzyT > 0 ? 0.25 : 0), 0.35, 1));
     FX.update(dt); FX.draw();
     uiAcc += dt; if (uiAcc >= 0.1) { uiAcc = 0; refreshUI(); }
-    measAcc += dt; if (measAcc >= 0.5) { measAcc = 0; measure(); }
-        // Мобильная панель улучшений: делегирование, не зависит от порядка кнопки и скрипта
-    document.addEventListener('click', function (e) {
-      const panel = document.querySelector('.shop');
-      if (!panel) return;
-      const btn = e.target && e.target.closest ? e.target.closest('#shopToggle') : null;
-      if (btn) {
-        e.stopPropagation();
-        const open = !panel.classList.contains('open');
-        panel.classList.toggle('open', open);
-        btn.textContent = open ? 'Закрыть' : 'Улучшения';
-        return;
-      }
-      if (panel.classList.contains('open') && !panel.contains(e.target)) {
-        panel.classList.remove('open');
-        const t = document.getElementById('shopToggle');
-        if (t) t.textContent = 'Улучшения';
-      }
-    });
-    requestAnimationFrame(frame);
+measAcc += dt; if (measAcc >= 0.5) { measAcc = 0; measure(); }
+requestAnimationFrame(frame);
   }
 
   /* ---------- старт ---------- */
