@@ -261,15 +261,11 @@ body.dark .game-card:hover {
   .games-grid { grid-template-columns: 1fr; }
   .modal-content { padding: 16px; }
 }
+/* ==== ИКОНКА КАРТОЧКИ ИЗ ПАПКИ ИГРЫ ==== */
 .game-card-icon {
-  width: 72px;
-  height: 72px;
-  object-fit: cover;
-  border-radius: 12px;
-  margin: 0 auto 8px;
-  display: block;
-  box-shadow: var(--shadow-sm);
-}
-.game-card {
-  text-align: center;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  image-rendering: auto;
+  filter: drop-shadow(0 3px 8px rgba(0,0,0,0.25));
 }
